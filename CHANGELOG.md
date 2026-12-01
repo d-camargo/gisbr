@@ -2,6 +2,11 @@
 
 Generated from the `changelog` block of `gisbr/metadata.txt` by `tools/build_docs_site.py` — do not edit by hand.
 
+## 1.4.0
+
+- Brazil extent in the diagnostic panel: 23 national sources load
+country-wide without clipping.
+
 ## 1.3.1
 
 - Fix: DNIT federal highways (SNV) load again — the source moved from

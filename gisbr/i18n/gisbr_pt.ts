@@ -171,222 +171,222 @@
 <context>
     <name>DiagnosticoDock</name>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="429"/>
+        <location filename="../gui/diagnostico_dock.py" line="437"/>
         <source>Add satellite basemap</source>
         <translation>Adicionar imagem de satélite ao fundo</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="343"/>
+        <location filename="../gui/diagnostico_dock.py" line="351"/>
         <source>Axes and layers</source>
         <translation>Eixos e Camadas</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="341"/>
+        <location filename="../gui/diagnostico_dock.py" line="349"/>
         <source>Data sources:</source>
         <translation>Fontes de Dados:</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="210"/>
+        <location filename="../gui/diagnostico_dock.py" line="215"/>
         <source>Ex: 3106200</source>
         <translation>Ex: 3106200</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="444"/>
+        <location filename="../gui/diagnostico_dock.py" line="452"/>
         <source>Execution log:</source>
         <translation>Log de Execução:</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1022"/>
+        <location filename="../gui/diagnostico_dock.py" line="1044"/>
         <source>FAILED {id}: {error}</source>
         <translation>FALHOU {id}: {error}</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="671"/>
+        <location filename="../gui/diagnostico_dock.py" line="681"/>
         <source>Failed to list municipalities: {error}</source>
         <translation>Falha ao listar municípios: {error}</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="862"/>
+        <location filename="../gui/diagnostico_dock.py" line="872"/>
         <source>Failed to resolve municipality: {error}</source>
         <translation>Falha ao resolver o município: {error}</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="405"/>
+        <location filename="../gui/diagnostico_dock.py" line="413"/>
         <source>GeoPackage destination:</source>
         <translation>GeoPackage de destino:</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="207"/>
+        <location filename="../gui/diagnostico_dock.py" line="212"/>
         <source>IBGE code (optional / filled by selection):</source>
         <translation>Código IBGE (opcional / preenchido pela seleção):</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="133"/>
+        <location filename="../gui/diagnostico_dock.py" line="134"/>
         <source>Load selected</source>
         <translation>Carregar selecionadas</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="667"/>
+        <location filename="../gui/diagnostico_dock.py" line="677"/>
         <source>Loading municipalities of {uf}...</source>
         <translation>Carregando municípios de {uf}...</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="741"/>
+        <location filename="../gui/diagnostico_dock.py" line="751"/>
         <source>Municipality {code} not found in geobr.</source>
         <translation>Município {code} não encontrado no geobr.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="194"/>
+        <location filename="../gui/diagnostico_dock.py" line="199"/>
         <source>Municipality:</source>
         <translation>Município:</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="865"/>
+        <location filename="../gui/diagnostico_dock.py" line="875"/>
         <source>Municipality: {name} ({code})</source>
         <translation>Município: {name} ({code})</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1020"/>
+        <location filename="../gui/diagnostico_dock.py" line="1042"/>
         <source>OK: {layers}</source>
         <translation>OK: {layers}</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="408"/>
+        <location filename="../gui/diagnostico_dock.py" line="416"/>
         <source>Path to .gpkg file</source>
         <translation>Caminho para arquivo .gpkg</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1024"/>
+        <location filename="../gui/diagnostico_dock.py" line="1046"/>
         <source>SKIPPED {id}: {reason}</source>
         <translation>PULOU {id}: {reason}</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="465"/>
+        <location filename="../gui/diagnostico_dock.py" line="473"/>
         <source>Select GeoPackage</source>
         <translation>Selecionar GeoPackage</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="854"/>
+        <location filename="../gui/diagnostico_dock.py" line="864"/>
         <source>Specify municipality, GeoPackage and at least 1 source.</source>
         <translation>Informe município, GeoPackage e ao menos 1 fonte.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="275"/>
+        <location filename="../gui/diagnostico_dock.py" line="283"/>
         <source>State:</source>
         <translation>Estado (UF):</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="432"/>
+        <location filename="../gui/diagnostico_dock.py" line="440"/>
         <source>Update already-downloaded layers (re-download)</source>
         <translation>Atualizar bases já baixadas (rebaixar)</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="679"/>
+        <location filename="../gui/diagnostico_dock.py" line="689"/>
         <source>{count} municipalities loaded.</source>
         <translation>{count} municípios carregados.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="187"/>
+        <location filename="../gui/diagnostico_dock.py" line="192"/>
         <source>— select —</source>
         <translation>— selecione —</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="416"/>
+        <location filename="../gui/diagnostico_dock.py" line="424"/>
         <source>Manual downloads folder:</source>
         <translation>Pasta de downloads manuais:</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="421"/>
+        <location filename="../gui/diagnostico_dock.py" line="429"/>
         <source>Path to manual downloads folder (optional)</source>
         <translation>Caminho para a pasta de downloads manuais (opcional)</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="474"/>
+        <location filename="../gui/diagnostico_dock.py" line="482"/>
         <source>Select Manual Downloads Folder</source>
         <translation>Selecionar Pasta de Downloads Manuais</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="124"/>
+        <location filename="../gui/diagnostico_dock.py" line="125"/>
         <source>Location</source>
         <translation>Localização</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="125"/>
+        <location filename="../gui/diagnostico_dock.py" line="126"/>
         <source>Sources</source>
         <translation>Fontes de dados</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="126"/>
+        <location filename="../gui/diagnostico_dock.py" line="127"/>
         <source>Census</source>
         <translation>Censo</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="127"/>
+        <location filename="../gui/diagnostico_dock.py" line="128"/>
         <source>Output</source>
         <translation>Salvar</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="128"/>
+        <location filename="../gui/diagnostico_dock.py" line="129"/>
         <source>Log</source>
         <translation>Log</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="383"/>
+        <location filename="../gui/diagnostico_dock.py" line="391"/>
         <source>Attach Census tables to census tracts (censobr)</source>
         <translation>Anexar tabelas do Censo aos setores censitários (censobr)</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="388"/>
+        <location filename="../gui/diagnostico_dock.py" line="396"/>
         <source>Census year:</source>
         <translation>Ano do Censo:</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="392"/>
+        <location filename="../gui/diagnostico_dock.py" line="400"/>
         <source>Tables / Datasets:</source>
         <translation>Tabelas / Conjuntos:</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="581"/>
+        <location filename="../gui/diagnostico_dock.py" line="591"/>
         <source>Select &apos;Setores censitarios (IBGE/geobr)&apos; in the Sources tab to enable the Census options.</source>
         <translation>Marque 'Setores censitarios (IBGE/geobr)' na aba Fontes de dados para habilitar as opções do Censo.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="756"/>
+        <location filename="../gui/diagnostico_dock.py" line="766"/>
         <source>Failed to load censobr catalog ({error}); using fallback datasets.</source>
         <translation>Falha ao carregar catálogo do censobr ({error}); usando conjuntos de dados de fallback.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="980"/>
+        <location filename="../gui/diagnostico_dock.py" line="1002"/>
         <source>Notice: the Census option only applies to census tracts (&apos;geobr_setores&apos;).</source>
         <translation>Aviso: a opção do Censo só se aplica a setores censitários ('geobr_setores').</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="154"/>
+        <location filename="../gui/diagnostico_dock.py" line="155"/>
         <source>Municipality</source>
         <translation>Município</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="157"/>
+        <location filename="../gui/diagnostico_dock.py" line="158"/>
         <source>Metropolitan region</source>
         <translation>Região metropolitana</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="277"/>
+        <location filename="../gui/diagnostico_dock.py" line="285"/>
         <source>Metropolitan region:</source>
         <translation>Região metropolitana:</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="660"/>
+        <location filename="../gui/diagnostico_dock.py" line="670"/>
         <source>0 municipalities</source>
         <translation>0 municípios</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="717"/>
+        <location filename="../gui/diagnostico_dock.py" line="727"/>
         <source>{count} municipalities</source>
         <translation>{count} municípios</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="456"/>
+        <location filename="../gui/diagnostico_dock.py" line="464"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
@@ -396,82 +396,82 @@
         <translation type="obsolete">A rede viária e POIs do OSM estão disponíveis apenas para o modo município (desativados no modo RM).</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="870"/>
+        <location filename="../gui/diagnostico_dock.py" line="880"/>
         <source>Select a metropolitan region.</source>
         <translation>Selecione uma região metropolitana.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="946"/>
+        <location filename="../gui/diagnostico_dock.py" line="972"/>
         <source>Specify GeoPackage and at least 1 source.</source>
         <translation>Especifique o GeoPackage e ao menos 1 fonte.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="881"/>
+        <location filename="../gui/diagnostico_dock.py" line="891"/>
         <source>Metropolitan region: {rotulo} — {count} municipalities</source>
         <translation>Região metropolitana: {rotulo} — {count} municípios</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1040"/>
+        <location filename="../gui/diagnostico_dock.py" line="1062"/>
         <source>SKIPPED osm_vias: a road network load is already in progress</source>
         <translation>PULOU osm_vias: um carregamento da rede viária já está em andamento</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1117"/>
+        <location filename="../gui/diagnostico_dock.py" line="1139"/>
         <source>FAILED osm_vias: {error}</source>
         <translation>FALHOU osm_vias: {error}</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1045"/>
+        <location filename="../gui/diagnostico_dock.py" line="1067"/>
         <source>could not resolve the municipality</source>
         <translation>não foi possível resolver o município</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1053"/>
+        <location filename="../gui/diagnostico_dock.py" line="1075"/>
         <source>SKIPPED osm_vias: already in the GeoPackage (osm_links_{code}/osm_nodes_{code})</source>
         <translation>PULOU osm_vias: já no GeoPackage (osm_links_{code}/osm_nodes_{code})</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1060"/>
+        <location filename="../gui/diagnostico_dock.py" line="1082"/>
         <source>OSM: downloading road network in the background...</source>
         <translation>OSM: baixando rede viária em segundo plano...</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1064"/>
+        <location filename="../gui/diagnostico_dock.py" line="1086"/>
         <source>OSM road network - {code}</source>
         <translation>Rede viária OSM - {code}</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1089"/>
+        <location filename="../gui/diagnostico_dock.py" line="1111"/>
         <source>SKIPPED osm_vias: cancelled by the user</source>
         <translation>PULOU osm_vias: cancelado pelo usuário</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1094"/>
+        <location filename="../gui/diagnostico_dock.py" line="1116"/>
         <source>SKIPPED osm_vias: {reason}</source>
         <translation>PULOU osm_vias: {reason}</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1107"/>
+        <location filename="../gui/diagnostico_dock.py" line="1129"/>
         <source>unknown error</source>
         <translation>erro desconhecido</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="1117"/>
+        <location filename="../gui/diagnostico_dock.py" line="1139"/>
         <source>failed to write to the GeoPackage</source>
         <translation>falha ao gravar no GeoPackage</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="155"/>
+        <location filename="../gui/diagnostico_dock.py" line="156"/>
         <source>Microregion</source>
         <translation>Microrregião</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="156"/>
+        <location filename="../gui/diagnostico_dock.py" line="157"/>
         <source>Mesoregion</source>
         <translation>Mesorregião</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="158"/>
+        <location filename="../gui/diagnostico_dock.py" line="159"/>
         <source>State</source>
         <translation>Estado</translation>
     </message>
@@ -481,12 +481,12 @@
         <translation type="obsolete">Macrorregião (Grande Região)</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="269"/>
+        <location filename="../gui/diagnostico_dock.py" line="277"/>
         <source>Microregion:</source>
         <translation>Microrregião:</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="271"/>
+        <location filename="../gui/diagnostico_dock.py" line="279"/>
         <source>Mesoregion:</source>
         <translation>Mesorregião:</translation>
     </message>
@@ -496,7 +496,7 @@
         <translation type="obsolete">Macrorregião (Grande Região):</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="567"/>
+        <location filename="../gui/diagnostico_dock.py" line="577"/>
         <source>Disabled sources: {sources} (disabled for current scale)</source>
         <translation>Fontes desabilitadas: {sources} (desabilitadas para a escala atual)</translation>
     </message>
@@ -511,32 +511,32 @@
         <translation type="obsolete">fonte estadual ({ufs}); não disponível para esta área</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="886"/>
+        <location filename="../gui/diagnostico_dock.py" line="896"/>
         <source>Select a microregion.</source>
         <translation>Selecione uma microrregião.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="900"/>
+        <location filename="../gui/diagnostico_dock.py" line="910"/>
         <source>Microregion: {rotulo} — {count} municipalities</source>
         <translation>Microrregião: {rotulo} — {count} municípios</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="905"/>
+        <location filename="../gui/diagnostico_dock.py" line="915"/>
         <source>Select a mesoregion.</source>
         <translation>Selecione uma mesorregião.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="919"/>
+        <location filename="../gui/diagnostico_dock.py" line="929"/>
         <source>Mesoregion: {rotulo} — {count} municipalities</source>
         <translation>Mesorregião: {rotulo} — {count} municípios</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="924"/>
+        <location filename="../gui/diagnostico_dock.py" line="934"/>
         <source>Select a state.</source>
         <translation>Selecione um estado.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="938"/>
+        <location filename="../gui/diagnostico_dock.py" line="948"/>
         <source>State: {rotulo} — {count} municipalities</source>
         <translation>Estado: {rotulo} — {count} municípios</translation>
     </message>
@@ -551,24 +551,34 @@
         <translation type="obsolete">Macrorregião: {rotulo} — {count} municípios</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="159"/>
+        <location filename="../gui/diagnostico_dock.py" line="160"/>
         <source>Health macroregion</source>
         <translation>Macrorregião de saúde</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="273"/>
+        <location filename="../gui/diagnostico_dock.py" line="281"/>
         <source>Health macroregion:</source>
         <translation>Macrorregião de saúde:</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="943"/>
+        <location filename="../gui/diagnostico_dock.py" line="953"/>
         <source>Select a health macroregion.</source>
         <translation>Selecione uma macrorregião de saúde.</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="958"/>
+        <location filename="../gui/diagnostico_dock.py" line="968"/>
         <source>Health macroregion: {rotulo} — {count} municipalities</source>
         <translation>Macrorregião de saúde: {rotulo} — {count} municípios</translation>
+    </message>
+    <message>
+        <location filename="../gui/diagnostico_dock.py" line="161"/>
+        <source>Brazil</source>
+        <translation>Brasil</translation>
+    </message>
+    <message>
+        <location filename="../gui/diagnostico_dock.py" line="978"/>
+        <source>Brazil — national download; large sources can take several minutes.</source>
+        <translation>Brasil — download nacional; fontes grandes podem levar alguns minutos.</translation>
     </message>
 </context>
 <context>
@@ -630,22 +640,22 @@
 <context>
     <name>GisBR</name>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="74"/>
+        <location filename="../gui/diagnostico_dock.py" line="75"/>
         <source>1. Transport</source>
         <translation>1. Transportes</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="75"/>
+        <location filename="../gui/diagnostico_dock.py" line="76"/>
         <source>2. Drainage &amp; Sanitation</source>
         <translation>2. Saneamento e Drenagem</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="76"/>
+        <location filename="../gui/diagnostico_dock.py" line="77"/>
         <source>3. Demography</source>
         <translation>3. Demografia</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="77"/>
+        <location filename="../gui/diagnostico_dock.py" line="78"/>
         <source>4. Environment</source>
         <translation>4. Ambiental</translation>
     </message>
@@ -655,22 +665,22 @@
         <translation>5 grandes regiões (IBGE).</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="78"/>
+        <location filename="../gui/diagnostico_dock.py" line="79"/>
         <source>5. Education</source>
         <translation>5. Educação</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="79"/>
+        <location filename="../gui/diagnostico_dock.py" line="80"/>
         <source>6. Health</source>
         <translation>6. Saúde</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="80"/>
+        <location filename="../gui/diagnostico_dock.py" line="81"/>
         <source>7. Urban</source>
         <translation>7. Urbano</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="81"/>
+        <location filename="../gui/diagnostico_dock.py" line="82"/>
         <source>8. Administrative</source>
         <translation>8. Político-Administrativo</translation>
     </message>
@@ -950,52 +960,52 @@
         <translation>Áreas de ponderação do Censo.</translation>
     </message>
     <message>
-        <location filename="../core/diagnostico.py" line="249"/>
+        <location filename="../core/diagnostico.py" line="287"/>
         <source>file not found in the manual downloads folder ({folder}); this dataset requires a gov.br login, so download it from {url} and save it in that folder</source>
         <translation>arquivo não encontrado na pasta de downloads manuais ({folder}); este conjunto de dados requer login no gov.br, portanto baixe-o de {url} e salve-o nessa pasta</translation>
     </message>
     <message>
-        <location filename="../core/diagnostico.py" line="255"/>
+        <location filename="../core/diagnostico.py" line="293"/>
         <source>file not found in the manual downloads folder ({folder}); download the dataset from its official portal and save it in that folder</source>
         <translation>arquivo não encontrado na pasta de downloads manuais ({folder}); baixe o conjunto de dados do seu portal oficial e salve-o nessa pasta</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="82"/>
+        <location filename="../gui/diagnostico_dock.py" line="83"/>
         <source>9. Agriculture &amp; Livestock</source>
         <translation>9. Agropecuária</translation>
     </message>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="369"/>
+        <location filename="../gui/diagnostico_dock.py" line="377"/>
         <source>MapBiomas year:</source>
         <translation>Ano do MapBiomas:</translation>
     </message>
     <message>
-        <location filename="../core/diagnostico.py" line="270"/>
+        <location filename="../core/diagnostico.py" line="308"/>
         <source>source unavailable ({reason}); see official portal at {url}</source>
         <translation>fonte indisponível ({reason}); veja o portal oficial em {url}</translation>
     </message>
     <message>
-        <location filename="../core/diagnostico.py" line="274"/>
+        <location filename="../core/diagnostico.py" line="312"/>
         <source>source unavailable ({reason})</source>
         <translation>fonte indisponível ({reason})</translation>
     </message>
     <message>
-        <location filename="../core/diagnostico.py" line="365"/>
+        <location filename="../core/diagnostico.py" line="447"/>
         <source>a rede viária e os POIs do OpenStreetMap rodam por município; escolha o recorte Município para carregá-los</source>
         <translation>a rede viária e os POIs do OpenStreetMap rodam por município; escolha o recorte Município para carregá-los</translation>
     </message>
     <message>
-        <location filename="../core/diagnostico.py" line="368"/>
+        <location filename="../core/diagnostico.py" line="450"/>
         <source>unavailable at the {scale} scale (too heavy); choose a smaller area</source>
         <translation>indisponível na escala {scale} (muito pesada); escolha uma área menor</translation>
     </message>
     <message>
-        <location filename="../core/diagnostico.py" line="373"/>
+        <location filename="../core/diagnostico.py" line="455"/>
         <source>state source ({ufs}); not available for this area</source>
         <translation>fonte estadual ({ufs}); não disponível para esta área</translation>
     </message>
     <message>
-        <location filename="../core/diagnostico.py" line="360"/>
+        <location filename="../core/diagnostico.py" line="442"/>
         <source>the pre-built OSM base for metropolitan regions ({tag}) has only the road network, no POIs; choose the Municipality extent to load POIs</source>
         <translation>a base pré-processada para regiões metropolitanas ({tag}) traz apenas a rede viária, sem POIs; escolha o recorte Município para carregar os POIs</translation>
     </message>
@@ -1213,7 +1223,7 @@ Fluxo típico: read_census_tract (geobr) -&gt; esta ferramenta com a tabela dese
 <context>
     <name>_LogFeedback</name>
     <message>
-        <location filename="../gui/diagnostico_dock.py" line="58"/>
+        <location filename="../gui/diagnostico_dock.py" line="59"/>
         <source>Warning: {message}</source>
         <translation>Aviso: {message}</translation>
     </message>

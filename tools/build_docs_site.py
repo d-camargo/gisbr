@@ -106,13 +106,15 @@ _ESCALA_PT = {
     "municipio": "Município",
     "regional": "Regional",
     "estado": "Estado",
-    "macrorregiao": "Todos os recortes",
+    "macrorregiao": "Todos, exceto Brasil",
+    "pais": "Brasil",
 }
 _ESCALA_EN = {
     "municipio": "Municipality",
     "regional": "Regional",
     "estado": "State",
-    "macrorregiao": "All extents",
+    "macrorregiao": "All except Brazil",
+    "pais": "Brazil",
 }
 
 

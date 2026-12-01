@@ -23,6 +23,10 @@ class Recorte:
     def de_agregado(cls, tipo: str, id_agregado: str, nome: str, codes: List[str], nomes: Optional[List[str]] = None):
         return cls(tipo=tipo, id=id_agregado, nome=nome, codes=codes, nomes=list(nomes or []))
 
+    @classmethod
+    def de_pais(cls):
+        return cls(tipo="pais", id="br", nome="Brasil", codes=[], nomes=[])
+
     @property
     def sufixo(self) -> str:
         if self.e_agregado:
@@ -31,8 +35,8 @@ class Recorte:
 
     @property
     def nome_camada_limite(self) -> Optional[str]:
-        """Nome da camada de limite no GeoPackage (D7: `<tipo>_<id>`); None no modo município."""
-        if self.e_agregado:
+        """Nome da camada de limite no GeoPackage (D7: `<tipo>_<id>`); None no modo município ou país."""
+        if self.e_agregado and self.tipo != "pais":
             return f"{self.tipo}_{self.id}".lower()
         return None
 
@@ -64,8 +68,8 @@ class Recorte:
         return self.tipo == "rm"
 
     # Ranking de escala do recorte (D3): municipio=0, micro=1, rm=1, meso=2,
-    # macsaud=2, uf=3, macro=4. Agregado desconhecido cai no nível regional (2).
-    _ESCALA_RECORTE = {"municipio": 0, "micro": 1, "rm": 1, "meso": 2, "macsaud": 2, "uf": 3, "macro": 4}
+    # macsaud=2, uf=3, macro=4, pais=5. Agregado desconhecido cai no nível regional (2).
+    _ESCALA_RECORTE = {"municipio": 0, "micro": 1, "rm": 1, "meso": 2, "macsaud": 2, "uf": 3, "macro": 4, "pais": 5}
 
     @property
     def escala(self) -> int:

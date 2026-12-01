@@ -44,6 +44,8 @@ def _por_id(ids):
 
 
 def _filtro_para(s, code_muni, nome_muni=None):
+    if getattr(code_muni, "tipo", None) == "pais":
+        return None, False
     f = s.get("filtro") or {"tipo": "bbox"}
     t = f.get("tipo")
     if t not in ("cql_codigo", "cql_nome"):
@@ -142,7 +144,9 @@ def _cql_vigencia(s, bbox=None, hoje=None):
 
 
 
-def _usou_bbox(s, usa_bbox):
+def _usou_bbox(s, usa_bbox, recorte=None):
+    if getattr(recorte, "tipo", None) == "pais":
+        return False
     if s.get("protocolo") == "ibge_tabular":
         return False
     if s.get("protocolo") == "geobr":
@@ -418,12 +422,12 @@ def _busca_camada(s, layer_name, uf, cql, usa_bbox, bbox, code_muni, gpkg_path,
 
 
 # Ranking da chave declarativa `escala_max` das fontes (D4): municipio=0,
-# regional=2 (cobre micro, RM e meso), estado=3, macrorregiao=4. Fonte fica
+# regional=2 (cobre micro, RM e meso), estado=3, macrorregiao=4, pais=5. Fonte fica
 # disponível quando recorte.escala <= rank(escala_max).
-_ESCALA_MAX_RANK = {"municipio": 0, "regional": 2, "estado": 3, "macrorregiao": 4}
+_ESCALA_MAX_RANK = {"municipio": 0, "regional": 2, "estado": 3, "macrorregiao": 4, "pais": 5}
 
 # Nome da escala do recorte para a mensagem do D8 (em inglês; PT-BR vem do .ts).
-_ESCALA_NOME = {0: "municipality", 1: "regional", 2: "regional", 3: "state", 4: "macro-region"}
+_ESCALA_NOME = {0: "municipality", 1: "regional", 2: "regional", 3: "state", 4: "macro-region", 5: "national"}
 
 
 def _fora_do_recorte(s, recorte) -> str | None:
@@ -735,7 +739,7 @@ def carregar_fontes(source_ids, code_muni, nome_muni, bbox, gpkg_path,
         # continua afunilando depois) — sem isto, fontes bbox pediram a base
         # nacional inteira. Só para fonte que de fato pede bbox ao servidor.
         bbox_req = bbox
-        if _usou_bbox(s, usa_bbox) and recorte.e_agregado and not bbox_req:
+        if _usou_bbox(s, usa_bbox, recorte) and recorte.e_agregado and not bbox_req:
             _poly = _obter_poligono()
             if _poly is not None:
                 _ext = _poly.extent()
@@ -775,7 +779,7 @@ def carregar_fontes(source_ids, code_muni, nome_muni, bbox, gpkg_path,
                 log("Aviso: {}".format(aviso))
 
         # fontes filtradas por bbox -> recorta pelo POLIGONO do municipio
-        if _usou_bbox(s, usa_bbox):
+        if _usou_bbox(s, usa_bbox, recorte):
             poligono = _obter_poligono()
             if poligono is None:
                 res["falhou"].append((s["id"], "nao obtive o poligono do recorte ({}) p/ recorte".format(recorte.rotulo)))

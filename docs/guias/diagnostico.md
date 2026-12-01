@@ -23,6 +23,10 @@ aberta.
 
 ### Localização
 
+- **Recorte** — o padrão é o município, mas o painel também oferece
+  microrregião, mesorregião, região metropolitana, Estado, macrorregião de
+  saúde e **Brasil** (download nacional, só para as fontes que aguentam). Veja
+  [Recortes regionais](recortes-regionais.md).
 - **Estado (UF)** — escolha a unidade da federação. Na primeira seleção o plugin
   baixa a malha municipal do geobr para listar os municípios; isso leva alguns
   segundos e o log avisa (*"Carregando municípios de …"*).

@@ -73,18 +73,20 @@ def test_tabela_fontes_escala_e_ufs_valores(tmp_path):
     assert "| Municipality |" in en
     assert "| Estado |" in pt
     assert "| State |" in en
-    assert "| Todos os recortes |" in pt
-    assert "| All extents |" in en
+    assert "| Todos, exceto Brasil |" in pt
+    assert "| All except Brazil |" in en
     assert "| Regional |" in pt
     assert "| Regional |" in en
+    assert "| Brasil |" in pt
+    assert "| Brazil |" in en
 
     # Fonte com UF específica (der_mg_rodovias: ufs=['MG'], escala='estado')
     assert "| `der_mg_rodovias` | wfs | bbox + recorte | Estado | MG |" in pt
     assert "| `der_mg_rodovias` | wfs | bbox + clip | State | MG |" in en
 
-    # Fonte de cobertura nacional (dnit_snv: sem ufs, escala='estado')
-    assert "| `dnit_snv` | wfs | bbox + recorte | Estado | — |" in pt
-    assert "| `dnit_snv` | wfs | bbox + clip | State | — |" in en
+    # Fonte de cobertura nacional (dnit_snv: sem ufs, escala='pais')
+    assert "| `dnit_snv` | wfs | bbox + recorte | Brasil | — |" in pt
+    assert "| `dnit_snv` | wfs | bbox + clip | Brazil | — |" in en
 
     # Fonte com base_rm (osm_vias: disponibilidade em RM com tag da release)
     assert (
@@ -135,7 +137,7 @@ def test_changelog_traz_versao_corrente_primeiro(tmp_path):
               if linha.startswith("## ")]
     assert secoes[0] == versao
     # a versão corrente do pacote nesta rodada
-    assert versao == "1.3.1"
+    assert versao == "1.4.0"
 
 
 def test_destino_alternativo(tmp_path):

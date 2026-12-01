@@ -1500,4 +1500,207 @@ def test_busca_camada_vigencia_logging(monkeypatch):
     assert any("mais de uma edição encontrada" in m for m in logs)
 
 
+# --- testes do motor na escala Brasil / pais (D2, D5) -----------
+
+
+def test_filtro_para_pais_cql_codigo_com_uf():
+    s = {
+        "filtro": {
+            "tipo": "cql_codigo",
+            "campo": "cd_mun",
+            "uf": {"campo": "cd_mun", "modo": "prefixo"},
+        }
+    }
+    recorte_pais = Recorte.de_pais()
+    assert diagnostico._filtro_para(s, recorte_pais) == (None, False)
+
+
+def test_carregar_fontes_pais_wfs_bbox_sem_bbox_e_sem_clip(tmp_path, monkeypatch):
+    gpkg = str(tmp_path / "test_pais_wfs.gpkg")
+    source_wfs = {
+        "id": "wfs_nacional",
+        "protocolo": "wfs",
+        "endpoint": "http://example.com/wfs",
+        "type_name": "ns:nacional",
+        "filtro": {"tipo": "bbox"},
+        "escala_max": "pais",
+    }
+    monkeypatch.setattr(diagnostico, "SOURCES", [source_wfs])
+    monkeypatch.setattr(diagnostico, "_layers_existentes", lambda path: set())
+
+    mem_layer = create_nonempty_mem_layer()
+    busca_calls = []
+
+    def mock_busca_camada(s, layer_name, uf, cql, usa_bbox, bbox_req, *args, **kwargs):
+        busca_calls.append({"cql": cql, "usa_bbox": usa_bbox, "bbox_req": bbox_req})
+        return mem_layer
+
+    recorta_calls = []
+
+    def mock_recorta_poligono(*args, **kwargs):
+        recorta_calls.append((args, kwargs))
+        pytest.fail("_recorta_poligono nao deveria ser chamado no recorte pais")
+
+    monkeypatch.setattr(diagnostico, "_busca_camada", mock_busca_camada)
+    monkeypatch.setattr(diagnostico, "_recorta_poligono", mock_recorta_poligono)
+    monkeypatch.setattr(diagnostico, "_grava_gpkg", lambda layer, path, name: (True, ""))
+    monkeypatch.setattr(QgsProject.instance(), "addMapLayer", lambda lyr: None)
+
+    orig_qgs_vl = QgsVectorLayer
+
+    def mock_qgs_vl(uri, name, provider):
+        if uri.startswith(gpkg):
+            return mem_layer
+        return orig_qgs_vl(uri, name, provider)
+
+    monkeypatch.setattr(diagnostico, "QgsVectorLayer", mock_qgs_vl)
+
+    res = diagnostico.carregar_fontes(
+        ["wfs_nacional"], None, None, None, gpkg, recorte=Recorte.de_pais()
+    )
+
+    assert res["ok"] == ["wfs_nacional"]
+    assert res["falhou"] == []
+    assert res["pulou"] == []
+    assert len(busca_calls) == 1
+    assert busca_calls[0]["usa_bbox"] is False
+    assert busca_calls[0]["cql"] is None
+    assert len(recorta_calls) == 0
+
+
+def test_carregar_fontes_pais_dnit_snv_mantem_cql_vigencia(tmp_path, monkeypatch):
+    gpkg = str(tmp_path / "test_pais_dnit.gpkg")
+    source_dnit = {
+        "id": "dnit_snv",
+        "nome": "DNIT — SNV (rodovias federais)",
+        "protocolo": "wfs",
+        "endpoint": "https://servicos.dnit.gov.br/dnitgeo/geoserver/wfs",
+        "type_name": "vgeo:vw_snv_rod",
+        "srs": "EPSG:4674",
+        "geom_campo": "geom",
+        "filtro": {"tipo": "bbox"},
+        "escala_max": "pais",
+        "vigencia": {"inicio": "dt_ini", "fim": "dt_fim", "campo_versao": "Versao_SNV"},
+    }
+    monkeypatch.setattr(diagnostico, "SOURCES", [source_dnit])
+    monkeypatch.setattr(diagnostico, "_layers_existentes", lambda path: set())
+
+    mem_layer = create_nonempty_mem_layer()
+    wfs_calls = []
+
+    def mock_fetch_layer(endpoint, type_name, layer_name, **kwargs):
+        wfs_calls.append({"endpoint": endpoint, "type_name": type_name, "layer_name": layer_name, **kwargs})
+        return mem_layer
+
+    monkeypatch.setattr(diagnostico.wfs, "fetch_layer", mock_fetch_layer)
+    monkeypatch.setattr(
+        diagnostico, "_recorta_poligono",
+        lambda *args, **kwargs: pytest.fail("_recorta_poligono nao deveria ser chamado no recorte pais")
+    )
+    monkeypatch.setattr(diagnostico, "_grava_gpkg", lambda layer, path, name: (True, ""))
+    monkeypatch.setattr(QgsProject.instance(), "addMapLayer", lambda lyr: None)
+
+    orig_qgs_vl = QgsVectorLayer
+
+    def mock_qgs_vl(uri, name, provider):
+        if uri.startswith(gpkg):
+            return mem_layer
+        return orig_qgs_vl(uri, name, provider)
+
+    monkeypatch.setattr(diagnostico, "QgsVectorLayer", mock_qgs_vl)
+
+    res = diagnostico.carregar_fontes(
+        ["dnit_snv"], None, None, None, gpkg, recorte=Recorte.de_pais()
+    )
+
+    assert res["ok"] == ["dnit_snv"]
+    assert res["falhou"] == []
+    assert len(wfs_calls) == 1
+    assert wfs_calls[0]["bbox"] is None
+    cql = wfs_calls[0]["cql_filter"]
+    assert cql is not None
+    assert "dt_ini <=" in cql
+    assert "dt_fim >=" in cql
+    assert "BBOX(" not in cql
+
+
+def test_carregar_fontes_pais_geobr_bbox_sem_clip_e_code_all(tmp_path, monkeypatch):
+    gpkg = str(tmp_path / "test_pais_geobr.gpkg")
+    source_geobr = {
+        "id": "geobr_biomas",
+        "protocolo": "geobr",
+        "algo": "read_biomes",
+        "recorte": "bbox",
+        "escala_max": "pais",
+    }
+    monkeypatch.setattr(diagnostico, "SOURCES", [source_geobr])
+    monkeypatch.setattr(diagnostico, "_layers_existentes", lambda path: set())
+
+    captured_runs = []
+
+    def mock_run(algo, params):
+        captured_runs.append((algo, dict(params)))
+        return {"OUTPUT": "mem_layer"}
+
+    mock_proc = types.ModuleType("processing")
+    mock_proc.run = mock_run
+    monkeypatch.setitem(sys.modules, "processing", mock_proc)
+
+    mem_layer = create_nonempty_mem_layer()
+    monkeypatch.setattr(diagnostico, "_resolve_out", lambda out, name: mem_layer)
+    monkeypatch.setattr(
+        diagnostico, "_recorta_poligono",
+        lambda *args, **kwargs: pytest.fail("_recorta_poligono nao deveria ser chamado no recorte pais")
+    )
+    monkeypatch.setattr(diagnostico, "_grava_gpkg", lambda layer, path, name: (True, ""))
+    monkeypatch.setattr(QgsProject.instance(), "addMapLayer", lambda lyr: None)
+
+    orig_qgs_vl = QgsVectorLayer
+
+    def mock_qgs_vl(uri, name, provider):
+        if uri.startswith(gpkg):
+            return mem_layer
+        return orig_qgs_vl(uri, name, provider)
+
+    monkeypatch.setattr(diagnostico, "QgsVectorLayer", mock_qgs_vl)
+
+    recorte_pais = Recorte.de_pais()
+    assert diagnostico._usou_bbox(source_geobr, True, recorte_pais) is False
+
+    res = diagnostico.carregar_fontes(
+        ["geobr_biomas"], None, None, None, gpkg, recorte=recorte_pais
+    )
+
+    assert res["ok"] == ["geobr_biomas"]
+    assert res["falhou"] == []
+    assert len(captured_runs) == 1
+    assert captured_runs[0][0] == "gisbr:read_biomes"
+    assert captured_runs[0][1]["CODE"] == "all"
+
+
+def test_carregar_fontes_pais_fonte_estado_pula_por_escala(tmp_path, monkeypatch):
+    gpkg = str(tmp_path / "test_pais_escala.gpkg")
+    source_estado = {
+        "id": "teste_estado",
+        "protocolo": "wfs",
+        "escala_max": "estado",
+    }
+    monkeypatch.setattr(diagnostico, "SOURCES", [source_estado])
+
+    busca_calls = []
+    monkeypatch.setattr(diagnostico, "_busca_camada", lambda *args, **kwargs: busca_calls.append(1))
+
+    res = diagnostico.carregar_fontes(
+        ["teste_estado"], None, None, None, gpkg, recorte=Recorte.de_pais()
+    )
+
+    assert len(busca_calls) == 0
+    assert res["ok"] == []
+    assert res["falhou"] == []
+    assert len(res["pulou"]) == 1
+    assert res["pulou"][0][0] == "teste_estado"
+    assert "unavailable at the national scale" in res["pulou"][0][1]
+    assert "choose a smaller area" in res["pulou"][0][1]
+
+
 

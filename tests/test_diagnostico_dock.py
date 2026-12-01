@@ -863,6 +863,99 @@ def test_desabilitar_fontes_por_escala_e_cobertura(dock):
     assert bool(item_der.flags() & Qt.ItemFlag.ItemIsEnabled) is True
 
 
+def test_modo_brasil_ui_e_habilita_so_fontes_pais(dock):
+    from gisbr.gui.diagnostico_dock import ModoRecorte
+    from gisbr.core.sources import SOURCES
+
+    assert ModoRecorte.BRASIL.value == "pais"
+    assert hasattr(dock, "rad_brasil")
+    assert dock.cmb_uf.currentData() == ""
+
+    # Seleciona Brasil com UF vazia: não quebra e desabilita controles de local
+    dock.rad_brasil.setChecked(True)
+    assert dock.modo_recorte == ModoRecorte.BRASIL
+
+    assert dock.cmb_uf.isEnabled() is False
+    assert dock.lbl_uf.isEnabled() is False
+    assert dock.cmb_muni.isEnabled() is False
+    assert dock.ed_muni.isEnabled() is False
+    assert dock.lbl_muni.isEnabled() is False
+    assert dock.lbl_ed_muni.isEnabled() is False
+    assert dock.cmb_rm.isEnabled() is False
+    assert dock.lbl_rm.isEnabled() is False
+    assert dock.lst_rm_munis.isEnabled() is False
+    assert dock.lbl_rm_munis_count.isEnabled() is False
+
+    # Na árvore, só fontes com escala_max == "pais" ficam habilitadas
+    fontes_pais = 0
+    fontes_nao_pais = 0
+    for s in SOURCES:
+        if s.get("protocolo") == "basemap":
+            continue
+        item = _find_tree_item_by_user_data(dock.tree, s["id"])
+        assert item is not None
+        habilitado = bool(item.flags() & Qt.ItemFlag.ItemIsEnabled)
+        if s.get("escala_max") == "pais":
+            assert habilitado is True, f"{s['id']} deveria estar habilitada em Brasil"
+            fontes_pais += 1
+        else:
+            assert habilitado is False, f"{s['id']} deveria estar desabilitada em Brasil"
+            assert item.checkState(0) == Qt.CheckState.Unchecked
+            assert item.toolTip(0) != ""
+            fontes_nao_pais += 1
+
+    assert fontes_pais > 0
+    assert fontes_nao_pais > 0
+
+    # Voltar para Município reabilita UF e município
+    dock.rad_muni.setChecked(True)
+    assert dock.cmb_uf.isEnabled() is True
+    assert dock.cmb_muni.isEnabled() is True
+
+
+def test_modo_brasil_on_carregar_repassa_recorte_pais(dock, monkeypatch):
+    captured = {}
+
+    def _fake_carregar_fontes(*args, **kwargs):
+        captured["source_ids"] = args[0]
+        captured.update(kwargs)
+        return {"ok": ["dnit_snv"], "falhou": [], "pulou": []}
+
+    monkeypatch.setattr(diagnostico_dock.diagnostico, "carregar_fontes", _fake_carregar_fontes)
+
+    dock.rad_brasil.setChecked(True)
+
+    # Sem GeoPackage nem fonte: bloqueia com aviso
+    dock._on_carregar()
+    assert captured == {}
+    assert "Specify GeoPackage and at least 1 source." in dock.txt_log.toPlainText()
+
+    # Com GeoPackage e fonte pais selecionada: repassa recorte pais
+    dock.ed_gpkg.setText("/tmp/brasil_test.gpkg")
+    item_dnit = _find_tree_item_by_user_data(dock.tree, "dnit_snv")
+    assert item_dnit is not None
+    item_dnit.setCheckState(0, Qt.CheckState.Checked)
+
+    dock._on_carregar()
+
+    assert captured["source_ids"] == ["dnit_snv"]
+    assert captured["code_muni"] == "paisbr"
+    assert captured["nome_muni"] == "Brasil"
+    assert captured["bbox"] is None
+    recorte = captured["recorte"]
+    assert recorte.tipo == "pais"
+    assert recorte.id == "br"
+    assert recorte.sufixo == "paisbr"
+    assert recorte.nome == "Brasil"
+    assert recorte.codes == []
+
+    assert (
+        "Brazil — national download; large sources can take several minutes."
+        in dock.txt_log.toPlainText()
+    )
+
+
+
 
 
 

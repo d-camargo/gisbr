@@ -238,3 +238,18 @@ def test_recorte_generalizado():
     assert rrpi.siglas_uf == ["MG", "SP"]
     assert rrpi.e_agregado
     assert rrpi.rotulo == "Região Imediata"
+
+
+def test_recorte_pais():
+    rpais = Recorte.de_pais()
+    assert rpais.tipo == "pais"
+    assert rpais.id == "br"
+    assert rpais.nome == "Brasil"
+    assert rpais.rotulo == "Brasil"
+    assert rpais.codes == []
+    assert rpais.nomes == []
+    assert rpais.sufixo == "paisbr"
+    assert rpais.escala == 5
+    assert rpais.e_agregado is True
+    assert rpais.siglas_uf == []
+    assert rpais.nome_camada_limite is None

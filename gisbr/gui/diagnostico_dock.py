@@ -29,6 +29,7 @@ class ModoRecorte(Enum):
     RM = "rm"
     UF = "uf"
     MACRO_SAUDE = "macro_saude"
+    BRASIL = "pais"
 
 
 class _LogFeedback(QgsProcessingFeedback):
@@ -148,7 +149,7 @@ class DiagnosticoDock(QgsDockWidget):
         widget = QWidget()
         layout = QVBoxLayout(widget)
 
-        # 1.0) Modo de recorte (6 modos em grid 3x2: Municipio, Micro, Meso, RM, Estado, Macro saúde)
+        # 1.0) Modo de recorte (7 modos: Municipio, Micro, Meso, RM, Estado, Macro saúde, Brasil)
         mode_grid = QGridLayout()
         self.grp_modo = QButtonGroup(widget)
         self.rad_muni = QRadioButton(self.tr("Municipality"))
@@ -157,6 +158,7 @@ class DiagnosticoDock(QgsDockWidget):
         self.rad_rm = QRadioButton(self.tr("Metropolitan region"))
         self.rad_uf = QRadioButton(self.tr("State"))
         self.rad_macro_saude = QRadioButton(self.tr("Health macroregion"))
+        self.rad_brasil = QRadioButton(self.tr("Brazil"))
 
         self.grp_modo.addButton(self.rad_muni)
         self.grp_modo.addButton(self.rad_micro)
@@ -164,6 +166,7 @@ class DiagnosticoDock(QgsDockWidget):
         self.grp_modo.addButton(self.rad_rm)
         self.grp_modo.addButton(self.rad_uf)
         self.grp_modo.addButton(self.rad_macro_saude)
+        self.grp_modo.addButton(self.rad_brasil)
 
         mode_grid.addWidget(self.rad_muni, 0, 0)
         mode_grid.addWidget(self.rad_micro, 0, 1)
@@ -171,6 +174,7 @@ class DiagnosticoDock(QgsDockWidget):
         mode_grid.addWidget(self.rad_rm, 1, 1)
         mode_grid.addWidget(self.rad_uf, 2, 0)
         mode_grid.addWidget(self.rad_macro_saude, 2, 1)
+        mode_grid.addWidget(self.rad_brasil, 3, 0)
         layout.addLayout(mode_grid)
 
         self.rad_muni.toggled.connect(self._on_modo_changed)
@@ -179,6 +183,7 @@ class DiagnosticoDock(QgsDockWidget):
         self.rad_rm.toggled.connect(self._on_modo_changed)
         self.rad_uf.toggled.connect(self._on_modo_changed)
         self.rad_macro_saude.toggled.connect(self._on_modo_changed)
+        self.rad_brasil.toggled.connect(self._on_modo_changed)
 
         # 1.1) Estado (UF)
         self.lbl_uf = QLabel(self.tr("State:"))
@@ -243,25 +248,28 @@ class DiagnosticoDock(QgsDockWidget):
             return ModoRecorte.UF
         if self.rad_macro_saude.isChecked():
             return ModoRecorte.MACRO_SAUDE
+        if self.rad_brasil.isChecked():
+            return ModoRecorte.BRASIL
         return ModoRecorte.MUNICIPIO
 
     def _update_modo_ui(self):
         modo = self.modo_recorte
         is_muni = (modo == ModoRecorte.MUNICIPIO)
+        is_brasil = (modo == ModoRecorte.BRASIL)
 
         self.lbl_muni.setEnabled(is_muni)
         self.cmb_muni.setEnabled(is_muni)
         self.lbl_ed_muni.setEnabled(is_muni)
         self.ed_muni.setEnabled(is_muni)
 
-        self.lbl_uf.setEnabled(True)
-        self.cmb_uf.setEnabled(True)
+        self.lbl_uf.setEnabled(not is_brasil)
+        self.cmb_uf.setEnabled(not is_brasil)
 
         rm_combo_enabled = modo in (ModoRecorte.RM, ModoRecorte.MICRO, ModoRecorte.MESO, ModoRecorte.MACRO_SAUDE)
         self.lbl_rm.setEnabled(rm_combo_enabled)
         self.cmb_rm.setEnabled(rm_combo_enabled)
 
-        lista_enabled = not is_muni
+        lista_enabled = (not is_muni) and (not is_brasil)
         self.lbl_rm_munis_count.setEnabled(lista_enabled)
         self.lst_rm_munis.setEnabled(lista_enabled)
 
@@ -503,6 +511,8 @@ class DiagnosticoDock(QgsDockWidget):
         modo = self.modo_recorte
         if modo == ModoRecorte.MUNICIPIO:
             return Recorte(tipo="municipio", id="", nome="", codes=[])
+        if modo == ModoRecorte.BRASIL:
+            return Recorte.de_pais()
 
         uf = self.cmb_uf.currentData() or ""
         sigla_uf = str(uf).upper() if uf else ""
@@ -659,7 +669,7 @@ class DiagnosticoDock(QgsDockWidget):
         self.lst_rm_munis.clear()
         self.lbl_rm_munis_count.setText(self.tr("0 municipalities"))
 
-        if not uf:
+        if not uf or modo == ModoRecorte.BRASIL:
             self._atualizar_fontes_disponiveis()
             return
 
@@ -957,6 +967,18 @@ class DiagnosticoDock(QgsDockWidget):
             bbox = None
             self._log(self.tr("Health macroregion: {rotulo} — {count} municipalities").format(
                 rotulo=recorte.rotulo, count=len(recorte.codes)), focar=True)
+        elif modo == ModoRecorte.BRASIL:
+            if not gpkg or not ids:
+                self._log(self.tr("Specify GeoPackage and at least 1 source."), focar=True)
+                return
+            recorte = Recorte.de_pais()
+            code = recorte.sufixo
+            nome = "Brasil"
+            bbox = None
+            self._log(
+                self.tr("Brazil — national download; large sources can take several minutes."),
+                focar=True,
+            )
 
         # Mesma normalização que `diagnostico.carregar_fontes` faz por
         # dentro — precisa acontecer aqui também porque `osm_vias` não passa

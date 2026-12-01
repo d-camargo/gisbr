@@ -5,7 +5,37 @@ import pytest
 from gisbr.core.sources import SOURCES
 from gisbr.core.constants import UF_ABBREV_TO_CODE
 
-ESCALAS_VALIDAS = {"municipio", "regional", "estado", "macrorregiao"}
+ESCALAS_VALIDAS = {"municipio", "regional", "estado", "macrorregiao", "pais"}
+
+FONTES_PAIS_ESPERADAS = {
+    # geobr
+    "geobr_municipio",
+    "geobr_ponderacao",
+    "geobr_escolas",
+    "geobr_saude",
+    "geobr_biomas",
+    "geobr_ucs",
+    "geobr_terras_indigenas",
+    "geobr_risco",
+    "geobr_mancha_urbana",
+    "geobr_sede",
+    "geobr_bairros",
+    "geobr_quilombolas",
+    # WFS
+    "dnit_snv",
+    "ibge_bc250_ferrovias",
+    "ibge_bc250_massa_dagua",
+    "ibge_bc250_area_densa",
+    "ibge_aglomerados_subnormais",
+    "sgb_bacias",
+    "sgb_risco",
+    # ArcGIS
+    "ibama_esgoto",
+    "ibama_agua",
+    "ibama_aterro",
+    # Contexto
+    "basemap_satelite",
+}
 
 
 def test_toda_fonte_tem_escala_max_valida():
@@ -24,10 +54,10 @@ def test_toda_fonte_tem_escala_max_valida():
 def test_invariante_d6():
     """2. Invariante do D6: toda fonte com filtro CQL (cql_codigo/cql_nome)
 
-    e escala_max em estado ou macrorregiao deve ter a chave filtro['uf'].
+    e escala_max em estado, macrorregiao ou pais deve ter a chave filtro['uf'].
     """
     cql_tipos = {"cql_codigo", "cql_nome"}
-    escalas_agregadas = {"estado", "macrorregiao"}
+    escalas_agregadas = {"estado", "macrorregiao", "pais"}
     fontes_encontradas = []
 
     for fonte in SOURCES:
@@ -92,4 +122,27 @@ def test_fontes_osm_sao_municipio():
         assert fonte.get("escala_max") == "municipio", (
             f"Fonte OSM '{fid}' deve ter escala_max == 'municipio', "
             f"mas tem {fonte.get('escala_max')!r}"
+        )
+
+
+def test_fontes_escala_pais_d4():
+    """5. Fontes com escala_max == 'pais' batem exatamente com o D4 e respeitam D3."""
+    protocolos_proibidos = {"osm", "raster_cog", "ibge_tabular", "arquivo"}
+    fontes_pais = [f for f in SOURCES if f.get("escala_max") == "pais"]
+    ids_pais = {f["id"] for f in fontes_pais}
+
+    assert ids_pais == FONTES_PAIS_ESPERADAS, (
+        f"Fontes com escala_max == 'pais' divergem do D4: "
+        f"extras={ids_pais - FONTES_PAIS_ESPERADAS}, "
+        f"faltando={FONTES_PAIS_ESPERADAS - ids_pais}"
+    )
+
+    for fonte in fontes_pais:
+        fid = fonte["id"]
+        assert not fonte.get("ufs"), (
+            f"Fonte '{fid}' com 'ufs'={fonte.get('ufs')!r} não pode ter escala_max == 'pais'"
+        )
+        proto = fonte.get("protocolo")
+        assert proto not in protocolos_proibidos, (
+            f"Fonte '{fid}' com protocolo {proto!r} não pode ter escala_max == 'pais'"
         )
