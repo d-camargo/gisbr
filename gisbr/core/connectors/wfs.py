@@ -12,13 +12,13 @@ projeto e do motor (core/diagnostico.py, T-010).
 from datetime import datetime
 import json
 import re
-import tempfile
 import urllib.parse
 
 from qgis.core import QgsVectorLayer, QgsBlockingNetworkRequest
 from qgis.PyQt.QtCore import QUrl
 from qgis.PyQt.QtNetwork import QNetworkRequest
 
+from .. import tempfiles
 from ..ssl_support import configure_request
 
 _UA = "GisBR-QGIS/0.2 (diagnostico Plano Diretor)"
@@ -37,10 +37,10 @@ def _invalid(layer_name, msg):
 
 
 def _layer_from_geojson_bytes(data, layer_name):
-    tmp = tempfile.NamedTemporaryFile(suffix=".geojson", delete=False)
-    tmp.write(data)
-    tmp.close()
-    return QgsVectorLayer(tmp.name, layer_name, "ogr")
+    caminho = tempfiles.novo_arquivo(".geojson")
+    with open(caminho, "wb") as fh:
+        fh.write(data)
+    return QgsVectorLayer(caminho, layer_name, "ogr")
 
 
 def _detecta_erro_http_200(data):

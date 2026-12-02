@@ -78,18 +78,16 @@ def _montar_camadas(registros, mun_geom):
     for reg in registros:
         # geometria: anel(is) para way/relation; ponto para node
         if reg["aneis"]:
-            if len(reg["aneis"]) == 1:
-                geom = QgsGeometry.fromPolygonXY([[QgsPointXY(lon, lat) for lon, lat in reg["aneis"][0]]])
-            else:
-                geom = QgsGeometry.fromMultiPolygonXY(
-                    [[[QgsPointXY(lon, lat) for lon, lat in anel] for anel in reg["aneis"]]])
+            poligonos = reg.get("poligonos") or [[anel] for anel in reg["aneis"]]
+            geom = QgsGeometry.fromMultiPolygonXY(
+                [[[QgsPointXY(lon, lat) for lon, lat in anel] for anel in pol]
+                 for pol in poligonos])
             centro = geom.centroid()
             c = centro.asPoint()
             # engine.contains exige QgsAbstractGeometry (ex: QgsPoint); constGet() de QgsGeometry temporario devolve resposta errada em silencio (medido).
             if centro.isEmpty() or not engine.contains(QgsPoint(c.x(), c.y())):
                 continue
-            area_m2 = sum(medidor.measurePolygon([QgsPointXY(lon, lat) for lon, lat in anel])
-                          for anel in reg["aneis"])
+            area_m2 = medidor.measureArea(geom)  # respeita furos e multipartes
             centroid_lon, centroid_lat = c.x(), c.y()
             feat_area = QgsFeature(campos)
             feat_area.setGeometry(geom)
@@ -196,6 +194,10 @@ def build_osm_municipal_pois(code_muni, nome_muni, gpkg_path, force=False, feedb
     if descartadas.get("relacao_sem_anel_fechado"):
         log("OSM POI: descartadas {} relacoes sem anel outer fechado".format(
             descartadas["relacao_sem_anel_fechado"]))
+
+    if descartadas.get("inner_sem_outer"):
+        log("OSM POI: descartados {} aneis inner sem outer que os contenha".format(
+            descartadas["inner_sem_outer"]))
 
     # grava no GeoPackage e RELÊ as camadas de lá (atributo de memory não persiste)
     from .diagnostico import _grava_gpkg

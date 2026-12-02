@@ -184,3 +184,50 @@ def test_camada_de_area_e_multipolygon(qgis_app):
     _pois, area_layer, _t, _b = _montar_camadas([reg], mun)
     assert QgsWkbTypes.isMultiType(area_layer.wkbType())
     assert area_layer.featureCount() == 1
+
+
+def _quad(x, y, s):
+    return [(x, y), (x, y + s), (x + s, y + s), (x + s, y), (x, y)]
+
+
+def _reg_poligonos(poligonos):
+    return {"poi_id": 1, "osm_type": "relation", "osm_id": 1, "name": "", "building": "yes",
+            "amenity": "", "way": "", "poi_type": "yes",
+            "aneis": [p[0] for p in poligonos], "poligonos": poligonos,
+            "lon": None, "lat": None}
+
+
+_MUN = None
+
+
+def _mun():
+    return QgsGeometry.fromPolygonXY([[QgsPointXY(-44, -20), QgsPointXY(-44, -19),
+                                       QgsPointXY(-43, -19), QgsPointXY(-43, -20),
+                                       QgsPointXY(-44, -20)]])
+
+
+def test_area_de_outer_com_inner_subtrai_o_furo(qgis_app):
+    k = 0.0009  # ~100 m
+    reg = _reg_poligonos([[_quad(-43.5, -19.5, k), _quad(-43.5 + k / 4, -19.5 + k / 4, k / 2)]])
+    _pois, area_layer, _t, _b = _montar_camadas([reg], _mun())
+    f = next(area_layer.getFeatures())
+    # relativo ao outer sem furo medido pelo mesmo medidor
+    reg2 = _reg_poligonos([[_quad(-43.5, -19.5, k)]])
+    _p, al2, _t, _b = _montar_camadas([reg2], _mun())
+    f2 = next(al2.getFeatures())
+    assert f["area"] == pytest.approx(f2["area"] * 0.75, rel=0.01)
+    assert len(f.geometry().asMultiPolygon()[0]) == 2  # exterior + 1 furo
+
+
+def test_dois_outers_disjuntos_somam_areas_sem_furo(qgis_app):
+    k = 0.0009
+    reg = _reg_poligonos([[_quad(-43.5, -19.5, k)], [_quad(-43.3, -19.3, k)]])
+    _p, area_layer, _t, _b = _montar_camadas([reg], _mun())
+    f = next(area_layer.getFeatures())
+    um = QgsGeometry.fromPolygonXY([[QgsPointXY(x, y) for x, y in _quad(-43.5, -19.5, k)]])
+    from gisbr.core.poi_pipeline import _medidor_area
+    esperado = 2 * _medidor_area().measureArea(um)
+    assert f["area"] == pytest.approx(esperado, rel=0.01)
+    partes = f.geometry().asMultiPolygon()
+    assert len(partes) == 2
+    assert all(len(p) == 1 for p in partes)

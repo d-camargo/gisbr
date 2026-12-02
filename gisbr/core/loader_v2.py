@@ -108,7 +108,28 @@ def _load_with_pyarrow(path, name, default_epsg=EPSG_GEOBR, filtro=None):
     import pyarrow as pa
     import pyarrow.parquet as pq
 
-    table = pq.read_table(str(path))
+    kwargs = {}
+    if filtro and len(filtro) == 3 and filtro[2] == "igual":
+        # predicate pushdown: nao materializa a tabela nacional inteira. A
+        # mascara abaixo continua valendo (idempotente) e valida coluna/tipo.
+        schema_arq = pq.read_schema(str(path))
+        coluna, valor, _modo = filtro
+        if coluna in schema_arq.names:
+            ftype = schema_arq.field(coluna).type
+            try:
+                if pa.types.is_integer(ftype) and not isinstance(valor, bool):
+                    valor_arrow = int(valor)
+                elif pa.types.is_floating(ftype) and not isinstance(valor, bool):
+                    valor_arrow = float(valor)
+                elif pa.types.is_string(ftype) or pa.types.is_large_string(ftype):
+                    valor_arrow = str(valor)
+                else:
+                    valor_arrow = None
+            except (TypeError, ValueError):
+                valor_arrow = None
+            if valor_arrow is not None:
+                kwargs["filters"] = [(coluna, "==", valor_arrow)]
+    table = pq.read_table(str(path), **kwargs)
     schema = table.schema
 
     if filtro:
@@ -174,6 +195,30 @@ def _load_with_pyarrow(path, name, default_epsg=EPSG_GEOBR, filtro=None):
 
 
 # ------------------------------------------------------------------- API publica
+def read_parquet_fields(path):
+    """Devolve o QgsFields de um .parquet sem ler as feicoes.
+
+    GDAL: campos da camada ogr; pyarrow: schema (sem a coluna de geometria).
+    """
+    backend = capabilities.parquet_backend()
+    if backend == "gdal":
+        layer = QgsVectorLayer(str(path), "campos", "ogr")
+        if not layer.isValid():
+            raise LoaderV2Error(f"GDAL nao abriu o parquet: {path}")
+        return QgsFields(layer.fields())
+    if backend == "pyarrow":
+        import pyarrow.parquet as pq
+
+        schema = pq.read_schema(str(path))
+        geom_col, _ = _detect_geometry_column(schema)
+        fields = QgsFields()
+        for n in schema.names:
+            if n != geom_col:
+                fields.append(QgsField(n, _arrow_type_to_qvariant(schema.field(n).type)))
+        return fields
+    raise LoaderV2Error(capabilities.install_hint())
+
+
 def read_parquet_layer(path, name, filtro=None):
     """Le um .parquet (com ou sem geometria) como QgsVectorLayer.
 

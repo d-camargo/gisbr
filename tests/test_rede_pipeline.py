@@ -719,3 +719,40 @@ def test_montar_rede_padrao_apontar_registra_juncao_possivel(qgis_app):
         assert len(jp) == 1
         assert jp[0]["severidade"] == "media"
         assert "m ate fid" in jp[0]["detalhe"]
+
+
+def test_campo_fid_da_fonte_vira_fid_origem_e_grava_gpkg(qgis_app, tmp_path):
+    """Fonte com campo `fid` e MultiLineString de 2 partes: as partes repetem
+    o valor e o GPKG recusaria; o campo vira `fid_origem` (Lote C4)."""
+    if qgis_app is None:
+        pytest.skip("QGIS indisponivel neste ambiente")
+    from gisbr.core.diagnostico import _grava_gpkg
+
+    layer = QgsVectorLayer("MultiLineString?crs=EPSG:4674", "fonte_fid", "memory")
+    layer.dataProvider().addAttributes([
+        QgsField("fid", qgis_compat.field_type("int")),
+        QgsField("fid_origem", qgis_compat.field_type("string")),
+    ])
+    layer.updateFields()
+    feat = QgsFeature(layer.fields())
+    feat.setGeometry(QgsGeometry.fromWkt(
+        "MULTILINESTRING((-44 -20, -43.99 -20), (-43.98 -20.1, -43.97 -20.1))"))
+    feat["fid"] = 7
+    feat["fid_origem"] = "x"
+    layer.dataProvider().addFeature(feat)
+
+    res = montar_rede(layer, {"tipo": "rodoviaria"}, None, "rede_fid")
+    links = res["links"]
+    nomes = links.fields().names()
+    assert "fid" not in [n.lower() for n in nomes]
+    assert "fid_origem" in nomes and "fid_origem_2" in nomes
+    assert links.featureCount() == 2
+
+    gpkg = str(tmp_path / "rede.gpkg")
+    ok, msg = _grava_gpkg(links, gpkg, links.name())
+    assert ok, msg
+    lido = QgsVectorLayer("{}|layername={}".format(gpkg, links.name()), "l", "ogr")
+    assert lido.featureCount() == 2
+    for f in lido.getFeatures():
+        assert f["fid_origem_2"] == 7
+        assert f["fid_origem"] == "x"

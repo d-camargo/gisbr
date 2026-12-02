@@ -109,3 +109,17 @@ def test_linha_poi_csv_campos_ausentes_viram_vazio():
     assert linha["osm_way_id"] == ""
     assert linha["osm_relation_id"] == ""
     assert linha["centroid"] == ""
+
+
+def test_linha_poi_csv_neutraliza_formula():
+    base = {"osm_type": "node", "osm_id": 1, "poi_id": 1}
+    for bruto in ("=HYPERLINK(\"http://x\")", "@SUM(1)", "+1+2", "-cmd", "\tx", "\rx"):
+        linha = linha_poi_csv(dict(base, name=bruto, amenity=bruto), "POINT (0 0)")
+        assert linha["name"] == "'" + bruto
+        assert linha["amenity"] == "'" + bruto
+    assert linha_poi_csv(dict(base, name="Rua A"), "POINT (0 0)")["name"] == "Rua A"
+    assert linha_poi_csv(dict(base, name="-19.92"), "POINT (0 0)")["name"] == "-19.92"
+    assert linha_poi_csv(dict(base, name=-19.92), "POINT (0 0)")["name"] == -19.92
+    assert linha_poi_csv(dict(base, poi_id=-5), "POINT (0 0)")["poi_id"] == -5
+    # WKT nao e tocado
+    assert linha_poi_csv(base, "=POINT (0 0)")["geometry"] == "=POINT (0 0)"

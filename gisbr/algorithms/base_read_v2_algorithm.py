@@ -3,8 +3,8 @@
 
 Diferencas em relacao ao v1.7.0 (GPKG):
   * dados em .parquet (lidos via driver GDAL nativo OU pyarrow — ver loader_v2);
-  * arquivos NACIONAIS unicos (nao fatiados por UF) -> filtro por codigo e
-    sempre pos-load;
+  * arquivos NACIONAIS unicos (nao fatiados por UF) -> filtro por codigo
+    aplicado na leitura de cada arquivo (loader_v2, filtro=(col, valor, "igual"));
   * catalogo via API de releases do GitHub (catalog_v2).
 
 Gated: se nenhum backend Parquet estiver disponivel, o algoritmo aborta com a
@@ -12,9 +12,6 @@ mensagem de instalacao (capabilities.install_hint()).
 """
 
 from qgis.core import (
-    QgsExpression,
-    QgsExpressionContext,
-    QgsExpressionContextUtils,
     QgsFeatureSink,
     QgsProcessingAlgorithm,
     QgsProcessingException,
@@ -97,10 +94,11 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
         )
 
     # ------------------------------------------------------------- filtro
-    def _filter_expression(self, fields, code):
-        """Monta expressao de filtro (national, pos-load) ou None.
+    def _filter_spec(self, fields, code):
+        """Escolhe (coluna, valor) do filtro por codigo, ou None.
 
-        ``fields`` e o QgsFields da camada (usado p/ checar tipo e quotar).
+        ``fields`` e o QgsFields do arquivo (checa existencia e tipo da coluna).
+        O valor e int quando a coluna e numerica; senao str.
         """
         if not code or str(code).strip().lower() == "all":
             return None
@@ -111,23 +109,33 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
 
         def eq(col, value):
             if fields.field(col).isNumeric():
-                return f'"{col}" = {int(value)}'
-            return f"\"{col}\" = '{value}'"
+                return (col, int(value))
+            return (col, str(value))
 
         if is_alpha and self.ABBREV_COLUMN in names:
-            return f"\"{self.ABBREV_COLUMN}\" = '{s.upper()}'"
+            return (self.ABBREV_COLUMN, s.upper())
         if digits:
             # codigo de 2 digitos (UF) -> filtra estado pela sigla
             if len(digits) <= 2 and self.ABBREV_COLUMN in names:
                 uf_code, uf_abbrev = normalize_uf(s)
                 if uf_abbrev:
-                    return f"\"{self.ABBREV_COLUMN}\" = '{uf_abbrev}'"
+                    return (self.ABBREV_COLUMN, uf_abbrev)
             # 7 digitos = municipio -> filtra code_muni (ex.: setores de BH)
             if len(digits) == 7 and "code_muni" in names:
                 return eq("code_muni", digits)
             if self.CODE_COLUMN in names:
                 return eq(self.CODE_COLUMN, digits)
         return None
+
+    def _filter_expression(self, fields, code):
+        """Expressao QGIS equivalente a `_filter_spec` (ou None)."""
+        spec = self._filter_spec(fields, code)
+        if spec is None:
+            return None
+        col, value = spec
+        if isinstance(value, int):
+            return f'"{col}" = {value}'
+        return f"\"{col}\" = '{value}'"
 
     # ------------------------------------------------------------- processamento
     def processAlgorithm(self, parameters, context, feedback):
@@ -169,8 +177,13 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
             )
         )
 
-        # download + carga
+        # download + carga (filtro por codigo aplicado na LEITURA de cada arquivo)
         layers = []
+        filtro = None
+        quer_filtro = bool(
+            self.SUPPORTS_CODE and self.CODE_COLUMN
+            and code and str(code).strip().lower() != "all"
+        )
         for i, row in enumerate(rows):
             if feedback.isCanceled():
                 break
@@ -184,7 +197,25 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
                         url=row["file_name"], error=exc
                     )
                 )
-            layers.append(loader_v2.read_parquet_layer(path, f"{self.GEO}_{i}"))
+            if i == 0 and quer_filtro:
+                spec = self._filter_spec(loader_v2.read_parquet_fields(path), code)
+                if spec is None:
+                    raise QgsProcessingException(
+                        self.tr(
+                            "Code '{code}' not recognized for this geography: it produced no "
+                            "filter (code column: {column}). Use \"all\", a state abbreviation, "
+                            "a state code or a full IBGE code."
+                        ).format(code=code, column=self.CODE_COLUMN)
+                    )
+                filtro = (spec[0], spec[1], "igual")
+                feedback.pushInfo(
+                    self.tr("Filter: {expr}").format(expr=f"{spec[0]} = {spec[1]!r}")
+                )
+            if filtro is not None:
+                layers.append(loader_v2.read_parquet_layer(
+                    path, f"{self.GEO}_{i}", filtro=filtro))
+            else:
+                layers.append(loader_v2.read_parquet_layer(path, f"{self.GEO}_{i}"))
             feedback.setProgress(int((i + 1) / len(rows) * 60))
 
         if not layers:
@@ -193,27 +224,6 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
         from ..core.loader import merge_layers
         merged = merge_layers(layers, context, feedback)
         feedback.setProgress(70)
-
-        # filtro pos-load por expressao (funciona em camada ogr e em memoria)
-        expr_str = None
-        if self.SUPPORTS_CODE and self.CODE_COLUMN:
-            expr_str = self._filter_expression(merged.fields(), code)
-            if expr_str is None and code and str(code).strip().lower() != "all":
-                raise QgsProcessingException(
-                    self.tr(
-                        "Code '{code}' not recognized for this geography: it produced no "
-                        "filter (code column: {column}). Use \"all\", a state abbreviation, "
-                        "a state code or a full IBGE code."
-                    ).format(code=code, column=self.CODE_COLUMN)
-                )
-        expression = QgsExpression(expr_str) if expr_str else None
-        exp_ctx = QgsExpressionContext()
-        if expression is not None:
-            feedback.pushInfo(self.tr("Filter: {expr}").format(expr=expr_str))
-            exp_ctx.appendScopes(
-                QgsExpressionContextUtils.globalProjectLayerScopes(merged)
-            )
-            expression.prepare(exp_ctx)
 
         sink, dest_id = self.parameterAsSink(
             parameters, self.OUTPUT, context,
@@ -227,10 +237,6 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
         for j, feature in enumerate(merged.getFeatures()):
             if feedback.isCanceled():
                 break
-            if expression is not None:
-                exp_ctx.setFeature(feature)
-                if not expression.evaluate(exp_ctx):
-                    continue
             sink.addFeature(feature, QgsFeatureSink.Flag.FastInsert)
             kept += 1
             if total:

@@ -33,6 +33,23 @@ POI_CSV_COLUNAS = ("name", "poi_id", "osm_way_id", "osm_relation_id",
                    "area", "area_ft2")
 
 
+_PREFIXOS_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _neutraliza_formula(valor):
+    """Prefixa apostrofo em TEXTO que uma planilha leria como formula.
+
+    Numeros (int/float) e strings numericas (ex.: "-19.92") ficam intactos.
+    """
+    if not isinstance(valor, str) or not valor.startswith(_PREFIXOS_FORMULA):
+        return valor
+    try:
+        float(valor)
+        return valor
+    except ValueError:
+        return "'" + valor
+
+
 def linha_poi_csv(attrs, geometry_wkt):
     """Monta a linha do poi.csv a partir dos atributos da feição (função pura).
 
@@ -53,7 +70,7 @@ def linha_poi_csv(attrs, geometry_wkt):
     if attrs.get("centroid_lon") is not None and attrs.get("centroid_lat") is not None:
         centroid = "POINT ({:.7f} {:.7f})".format(
             float(attrs["centroid_lon"]), float(attrs["centroid_lat"]))
-    return {
+    linha = {
         "name": attrs.get("name") or "",
         "poi_id": attrs.get("poi_id") if attrs.get("poi_id") is not None else "",
         "osm_way_id": osm_id if osm_type == "way" else "",
@@ -66,6 +83,10 @@ def linha_poi_csv(attrs, geometry_wkt):
         "area": round(area, 1),
         "area_ft2": round(area_ft2, 1),
     }
+    for chave, valor in linha.items():
+        if chave != "geometry":
+            linha[chave] = _neutraliza_formula(valor)
+    return linha
 
 # Regex na mesma ordem do upstream para a query ficar determinística
 _RAILWAY_POI_REGEX = "depot|station|workshop|halt|interlocking|junction|spur_junction|terminal|platform"
@@ -142,6 +163,39 @@ def _anel_fechado(geometry: Sequence[Dict[str, float]]) -> List[Tuple[float, flo
     return anel
 
 
+def _ponto_em_anel(x, y, anel):
+    """Ray casting: True se (x, y) esta dentro do anel [(lon, lat), ...]."""
+    dentro = False
+    n = len(anel)
+    j = n - 1
+    for i in range(n):
+        xi, yi = anel[i]
+        xj, yj = anel[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            dentro = not dentro
+        j = i
+    return dentro
+
+
+def _monta_poligonos(outers, inners):
+    """Agrupa em [[outer, *inners], ...]; devolve (poligonos, inner_sem_outer).
+
+    Cada inner vai para o outer que contem o seu primeiro vertice; inner que
+    nao cabe em nenhum outer e descartado (e contado).
+    """
+    poligonos = [[o] for o in outers]
+    sem_outer = 0
+    for inner in inners:
+        x, y = inner[0]
+        for pol in poligonos:
+            if _ponto_em_anel(x, y, pol[0]):
+                pol.append(inner)
+                break
+        else:
+            sem_outer += 1
+    return poligonos, sem_outer
+
+
 def _registros_brutos(payload: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
     """Percorre `elements` e devolve (registros, descartadas).
 
@@ -154,7 +208,8 @@ def _registros_brutos(payload: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Di
       (`relacao_sem_anel_fechado`).
     """
     registros: List[Dict[str, Any]] = []
-    descartadas: Dict[str, int] = {"way_aberto": 0, "relacao_sem_anel_fechado": 0}
+    descartadas: Dict[str, int] = {"way_aberto": 0, "relacao_sem_anel_fechado": 0,
+                                   "inner_sem_outer": 0}
 
     for el in payload.get("elements", []):
         if not isinstance(el, dict):
@@ -176,6 +231,7 @@ def _registros_brutos(payload: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Di
 
         if tipo == "node":
             base["aneis"] = []
+            base["poligonos"] = []
             base["lon"] = el.get("lon")
             base["lat"] = el.get("lat")
             if base["lon"] is None or base["lat"] is None:
@@ -187,20 +243,25 @@ def _registros_brutos(payload: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Di
                 descartadas["way_aberto"] += 1
                 continue
             base["aneis"] = [anel]
+            base["poligonos"] = [[anel]]
             base["lon"] = None
             base["lat"] = None
             registros.append(base)
         elif tipo == "relation":
             aneis = []
+            inners = []
             for membro in el.get("members", []):
-                if not isinstance(membro, dict) or membro.get("role") != "outer":
+                if not isinstance(membro, dict) or membro.get("role") not in ("outer", "inner"):
                     continue
                 anel = _anel_fechado(membro.get("geometry") or [])
                 if anel:
-                    aneis.append(anel)
+                    (aneis if membro.get("role") == "outer" else inners).append(anel)
             if not aneis:
                 descartadas["relacao_sem_anel_fechado"] += 1
                 continue
+            poligonos, sem_outer = _monta_poligonos(aneis, inners)
+            descartadas["inner_sem_outer"] += sem_outer
+            base["poligonos"] = poligonos
             base["aneis"] = aneis
             base["lon"] = None
             base["lat"] = None
@@ -213,7 +274,7 @@ def parse_pois(payload) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
     """Parseia a resposta Overpass em (registros, descartadas).
 
     Cada registro é um dict com `osm_type, osm_id, name, building, amenity,
-    way, poi_type, aneis, lon, lat` (+ `poi_id`, atribuído aqui). `poi_id` é
+    way, poi_type, aneis, poligonos, lon, lat` (+ `poi_id`, atribuído aqui). `poi_id` é
     sequencial e estável: os registros são ordenados por `(osm_type, osm_id)`
     antes de numerar, então duas rodadas com o mesmo payload dão o mesmo id.
     `descartadas` é um dict de contagem por motivo — nunca descarte mudo.
@@ -221,7 +282,7 @@ def parse_pois(payload) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
     if isinstance(payload, (str, bytes)):
         payload = json.loads(payload)
     if not isinstance(payload, dict):
-        return [], {"way_aberto": 0, "relacao_sem_anel_fechado": 0}
+        return [], {"way_aberto": 0, "relacao_sem_anel_fechado": 0, "inner_sem_outer": 0}
 
     registros, descartadas = _registros_brutos(payload)
     registros.sort(key=lambda r: (r["osm_type"], r["osm_id"]))

@@ -9,6 +9,7 @@ topologia real do OSM — dois ways conectados sse compartilham um
 """
 import math
 import os
+import time
 from pathlib import Path
 
 from qgis.core import (QgsVectorLayer, QgsField, QgsFeature, QgsGeometry,
@@ -27,6 +28,12 @@ TOL_PONTA_M = 10.0
 # em poucos metros; a cauda de 7-10 m medida em Contagem é majoritariamente
 # via paralela que legitimamente não se liga (não é bug de traçado).
 TOL_PONTA_ALTA_M = 3.0
+
+# Validade do cache do Overpass (arquivo osm_overpass_<code_muni>.json), em
+# dias, contada pelo mtime do arquivo. Cache mais velho e tratado como
+# expirado: consulta-se o Overpass de novo e, se a consulta falhar, o cache
+# expirado ainda e usado (com aviso) em vez de falhar. `force=True` ignora o cache.
+OVERPASS_CACHE_TTL_DIAS = 30
 
 _URI_TIPOS = {"int": "long", "double": "double", "string": "string"}
 
@@ -722,21 +729,46 @@ def compute_osm_network(code_muni, nome_muni, bbox, mun_geom, cache_dir=None, fo
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache_path = cache_dir / "osm_overpass_{}.json".format(code_muni)
     payload = None
-    if cache_path.exists() and not force:
-        payload = osm.load_overpass_cache(cache_path)
-        if payload is not None:
-            log(f"OSM: cache reutilizado ({cache_path})")
+    payload_reserva = None   # cache legivel NAO usado de saida (expirado ou force)
+    reserva_expirada = False
+    idade_dias = 0
+    if cache_path.exists():
+        cache_lido = osm.load_overpass_cache(cache_path)
+        if cache_lido is None:
+            if not force:
+                log(f"OSM: cache invalido ou corrompido em {cache_path}, consultando Overpass")
         else:
-            log(f"OSM: cache invalido ou corrompido em {cache_path}, consultando Overpass")
+            try:
+                idade_dias = int((time.time() - cache_path.stat().st_mtime) // 86400)
+            except OSError:
+                idade_dias = 0
+            if force:
+                payload_reserva = cache_lido
+            elif idade_dias > OVERPASS_CACHE_TTL_DIAS:
+                log(f"OSM: cache expirado ({idade_dias} dias), consultando Overpass")
+                payload_reserva = cache_lido
+                reserva_expirada = True
+            else:
+                payload = cache_lido
+                log(f"OSM: cache reutilizado ({cache_path})")
     if payload is None:
         _reporta_progresso(feedback, 5, "Consultando Overpass")
         log("OSM: consultando Overpass")
         try:
-            payload = osm.fetch_overpass_json(bbox, timeout=180, cache_path=cache_path, feedback=feedback)
+            # cache_path=None: o fallback para cache antigo e decidido aqui,
+            # com o log de idade, e nao dentro de fetch_overpass_json.
+            payload = osm.fetch_overpass_json(bbox, timeout=180, cache_path=None, feedback=feedback)
             osm.save_overpass_cache(payload, cache_path)
         except osm.OverpassError as e:
-            log(f"Erro no Overpass: {e}")
-            return dados_vazios(None, dict(base_meta, erro=str(e)))
+            if payload_reserva is not None:
+                if reserva_expirada:
+                    log(f"OSM: Overpass falhou; usando cache expirado de {idade_dias} dias")
+                else:
+                    log(f"OSM: Overpass falhou; usando cache de {idade_dias} dias")
+                payload = payload_reserva
+            else:
+                log(f"Erro no Overpass: {e}")
+                return dados_vazios(None, dict(base_meta, erro=str(e)))
     _reporta_progresso(feedback, 25)
 
     # Extrair ways e nós, e quebrar em arcos pela topologia real do OSM

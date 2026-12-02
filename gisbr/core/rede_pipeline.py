@@ -135,6 +135,31 @@ def _nomes_camadas(layer_name: str) -> Dict[str, str]:
     }
 
 
+def _mapa_campos_fonte(layer: QgsVectorLayer) -> List[tuple]:
+    """Pares (nome_original, nome_na_saida) dos campos copiados da fonte.
+
+    Campo `fid` (case-insensitive) colidiria com a chave primaria do GeoPackage
+    (as partes de uma mesma feicao repetem o valor e o GPKG recusa); vira
+    `fid_origem` (ou `fid_origem_2`, ... se o nome ja existir).
+    """
+    usados = {f.name().lower() for f in layer.fields()}
+    mapa = []
+    for fld in layer.fields():
+        nome = fld.name()
+        if nome.lower() == "fid":
+            novo = "fid_origem"
+            i = 2
+            while novo.lower() in usados:
+                novo = "fid_origem_{}".format(i)
+                i += 1
+            usados.add(novo.lower())
+            nome_saida = novo
+        else:
+            nome_saida = nome
+        mapa.append((nome, nome_saida))
+    return mapa
+
+
 def montar_rede(
     layer: QgsVectorLayer,
     cfg_rede: Optional[Dict[str, Any]],
@@ -167,6 +192,7 @@ def montar_rede(
     # 1. Extração de feições e aplicação do filtro de existentes (D12)
     # -------------------------------------------------------------------------
     feicoes_raw: List[Dict[str, Any]] = []
+    mapa_campos = dict(_mapa_campos_fonte(layer))
     nomes_campos_orig = layer.fields().names()
 
     for feat in layer.getFeatures():
@@ -203,8 +229,8 @@ def montar_rede(
         campos_rem_add = []
         campos_nomes_rem = set()
         for fld in layer.fields():
-            campos_rem_add.append(QgsField(fld.name(), fld.type(), fld.typeName()))
-            campos_nomes_rem.add(fld.name())
+            campos_rem_add.append(QgsField(mapa_campos[fld.name()], fld.type(), fld.typeName()))
+            campos_nomes_rem.add(mapa_campos[fld.name()])
         if "motivo" not in campos_nomes_rem:
             campos_rem_add.append(QgsField("motivo", qgis_compat.field_type("string")))
         dp_rem.addAttributes(campos_rem_add)
@@ -217,7 +243,7 @@ def montar_rede(
             f_new = QgsFeature(campos_rem)
             f_new.setGeometry(f_orig.geometry())
             for fld in layer.fields():
-                f_new[fld.name()] = f_orig[fld.name()]
+                f_new[mapa_campos[fld.name()]] = f_orig[fld.name()]
             motivo_padrao = (excluir.get("motivo") if isinstance(excluir, dict) else None) or "planejado"
             f_new["motivo"] = item.get("motivo") or motivo_padrao
             layer_removidos.addFeature(f_new)
@@ -300,8 +326,8 @@ def montar_rede(
     campos_links_add = []
     campos_nomes_existentes = set()
     for fld in layer.fields():
-        campos_links_add.append(QgsField(fld.name(), fld.type(), fld.typeName()))
-        campos_nomes_existentes.add(fld.name())
+        campos_links_add.append(QgsField(mapa_campos[fld.name()], fld.type(), fld.typeName()))
+        campos_nomes_existentes.add(mapa_campos[fld.name()])
 
     d11_campos = [
         ("arc_id", "int"),
@@ -336,7 +362,7 @@ def montar_rede(
         attrs = arco.get("attrs") or {}
         for fld in layer.fields():
             if fld.name() in attrs:
-                feat[fld.name()] = attrs[fld.name()]
+                feat[mapa_campos[fld.name()]] = attrs[fld.name()]
 
         comp = node_comp.get(arco["from_node"], -1)
         comp_tam_val = comp_tam.get(comp) if comp != -1 else None
