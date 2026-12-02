@@ -2,6 +2,28 @@
 
 Generated from the `changelog` block of `gisbr/metadata.txt` by `tools/build_docs_site.py` — do not edit by hand.
 
+## 1.4.1
+
+- Fixes from a community code review (issue #2).
+- Road networks: a road ending on an interior vertex of another is now
+connected; distinct arcs sharing both end nodes and length are no longer
+merged; T-junctions up to 10 m are now flagged (juncao_possivel) instead
+of snapped by default, with automatic snapping kept for DNIT and the
+DER-MG/PR/SP networks.
+- An unrecognized code now raises an error instead of returning the
+whole country.
+- OSM maxspeed with several values (e.g. "60;80") uses the first one.
+- "Update already downloaded data" now re-downloads geobr, census files
+and catalogs; new advanced FORCE_DOWNLOAD parameter in the read
+algorithms.
+- Downloads are validated before caching (HTML error pages are no longer
+cached); fewer network calls when QGIS starts offline.
+- Parquet (v2) files are filtered while reading, using less memory.
+- OSM POIs: multipolygon areas subtract holes and keep separate parts;
+the CSV export neutralizes spreadsheet formulas.
+- Overpass cache expires after 30 days; temporary WFS/ArcGIS files are
+cleaned up; a source "fid" field no longer breaks the GeoPackage.
+
 ## 1.4.0
 
 - Brazil extent in the diagnostic panel: 23 national sources load
