@@ -93,7 +93,22 @@ def apply_code_filter(layer, code, code_column, abbrev_column=None,
             expr = _eq_expr(layer, code_column, digits)
 
     if expr is None:
-        return layer
+        # Unico caso legitimo sem expressao: geografia fatiada por UF com sigla
+        # ou codigo de 2 digitos validos (narrow_by_uf ja fez o recorte).
+        uf_valida = (
+            uf_sliced
+            and (s.isalpha() or (s.isdigit() and len(s) <= 2))
+            and normalize_uf(s)[0] is not None
+        )
+        if uf_valida:
+            return layer
+        raise LoaderError(
+            f"Codigo '{s}' nao reconhecido para esta geografia: nao gerou filtro "
+            f"(coluna de codigo '{code_column}'"
+            + (f", coluna de sigla '{abbrev_column}'" if abbrev_column else "")
+            + f"; colunas existentes: {', '.join(field_names)}). "
+            "Use 'all', sigla de UF, codigo de UF ou codigo IBGE completo."
+        )
 
     if not layer.setSubsetString(expr):
         raise LoaderError(

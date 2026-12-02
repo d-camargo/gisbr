@@ -14,6 +14,7 @@ instalado. A borda QGIS (camadas, geometria, recorte) fica em
 `osm_pipeline.py`.
 """
 
+import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 # oneway -> sentido explícito
@@ -81,16 +82,16 @@ def velocidade_kmh(tags: Dict[str, Any]) -> float:
 
     Le `maxspeed` (aceita `tags` no formato bruto do OSM ou o proprio dict
     do arco, que guarda `maxspeed`/`highway` como strings de topo): extrai
-    os digitos e converte de mph (x1.60934) quando o texto contem "mph".
+    o PRIMEIRO numero (inteiro ou decimal com ponto; ex.: "60;80" -> 60) e converte de mph (x1.60934) quando o texto contem "mph".
     Sem um `maxspeed` utilizavel (ausente, vazio, ou sem digito — ex.:
     "none"), cai na tabela `_DEFAULT_SPEEDS` por `highway`; `highway` fora
     da tabela usa o default de 40.0 (mesmo default do logis).
     """
     maxspeed = str((tags or {}).get("maxspeed") or "")
     if maxspeed:
-        digits = "".join(c for c in maxspeed if c.isdigit())
-        if digits:
-            speed_val = float(digits)
+        m = re.search(r"\d+(?:\.\d+)?", maxspeed)
+        if m:
+            speed_val = float(m.group(0))
             if "mph" in maxspeed.lower():
                 speed_val = speed_val * 1.60934
             return speed_val

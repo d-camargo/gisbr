@@ -599,11 +599,14 @@ def _resolve_layer(out, layer_name):
 
 def _municipio_poligono(code_muni, nome_muni=None):
     import processing
-    out = processing.run("gisbr:read_municipality", {
-        "CODE": str(code_muni),
-        "SIMPLIFIED": True,
-        "OUTPUT": "TEMPORARY_OUTPUT",
-    })["OUTPUT"]
+    try:
+        out = processing.run("gisbr:read_municipality", {
+            "CODE": str(code_muni),
+            "SIMPLIFIED": True,
+            "OUTPUT": "TEMPORARY_OUTPUT",
+        })["OUTPUT"]
+    except Exception:
+        return None
     layer = _resolve_layer(out, "municipio")
     if layer is None or not layer.isValid():
         return None

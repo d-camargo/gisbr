@@ -7,7 +7,7 @@ de trechos planejados/inexistentes (D12), detecta junções em T e coincidentes,
 e gera até quatro camadas em memória (EPSG:4674):
   - links: arcos com atributos originais + atributos D11
   - nos: nós com grau e componente (mesmo esquema _NODE_FIELDS do osm_pipeline)
-  - problemas: problemas apontados e correções aplicadas (severidade=corrigido)
+  - problemas: problemas apontados e correções aplicadas (severidade=corrigido; `juncao_possivel` = apontado, severidade=media)
   - removidos: trechos descartados (motivo=planejado ou duplicado_federal), criada apenas se houver remoções.
 """
 
@@ -155,8 +155,11 @@ def montar_rede(
     Returns:
         Dict com "links", "nos", "problemas", "removidos" (ou None) e "relatorio" (contagens).
     """
-    cfg = cfg_rede or {}
+    cfg = cfg_rede if isinstance(cfg_rede, dict) else {}
     tipo_rede = cfg.get("tipo", "rodoviaria")
+    # "apontar" (padrão): junção em T só vira aviso `juncao_possivel`;
+    # "corrigir": move a ponta e quebra a linha alvo (opt-in na config da fonte).
+    modo_snap = cfg.get("snap", "apontar")
     excluir = cfg.get("excluir")
     nomes = _nomes_camadas(layer_name)
 
@@ -223,7 +226,7 @@ def montar_rede(
     # -------------------------------------------------------------------------
     # 3. Montagem da rede (stdlib pura) e diagnóstico de componentes
     # -------------------------------------------------------------------------
-    arcos, nos, correcoes, contagens = monta_rede(mantidas)
+    arcos, nos, correcoes, contagens = monta_rede(mantidas, snap=modo_snap)
     diag = diagnostica(arcos, "veicular")
 
     # -------------------------------------------------------------------------
@@ -272,12 +275,13 @@ def montar_rede(
 
     problemas_osm, _ = _monta_problemas(arcos, diag, nos, engine, tipo_rede, feedback=feedback)
 
-    # Junta problemas não resolvidos e correções com severidade="corrigido"
+    # Junta problemas não resolvidos e correções com severidade="corrigido";
+    # `juncao_possivel` é só apontamento (nada foi alterado) -> severidade "media".
     problemas_todos = list(problemas_osm)
     for c in correcoes:
         problemas_todos.append({
             "tipo": c["tipo"],
-            "severidade": "corrigido",
+            "severidade": "media" if c["tipo"] == "juncao_possivel" else "corrigido",
             "detalhe": c.get("detalhe", ""),
             "node_id": c.get("node_id"),
             "arc_id": c.get("arc_id"),

@@ -45,7 +45,7 @@ compartilhado:
 - **`osm_pois_<código IBGE>`** (ex.: `osm_pois_3118601`) — geometria
   **Point**, uma linha por POI. É a camada canônica, o equivalente do
   `poi.csv` do osm2gmns.
-- **`osm_pois_area_<código IBGE>`** — geometria **Polygon**, só os POIs de
+- **`osm_pois_area_<código IBGE>`** — geometria **MultiPolygon**, só os POIs de
   way/relation: a *footprint* do prédio, para desenhar no mapa.
 
 As colunas, nesta ordem, são as mesmas nas duas camadas:

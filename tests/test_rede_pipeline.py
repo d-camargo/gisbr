@@ -100,6 +100,7 @@ def test_montar_rede_4_feicoes(qgis_app):
     cfg_rede = {
         "tipo": "rodoviaria",
         "excluir": {"campo": "ds_superfi", "valores": ["PLA"]},
+        "snap": "corrigir",  # o padrão passou a ser "apontar" (item 9)
     }
 
     resultado = montar_rede(layer, cfg_rede, None, "dnit_snv_3118601")
@@ -690,3 +691,31 @@ def test_duplicidade_esquema_novo_snv_codigo_br_e_superficie_pla(qgis_app):
 
 
 
+
+
+def test_montar_rede_padrao_apontar_registra_juncao_possivel(qgis_app):
+    """Sem `snap` na config da rede o padrão é apontar: nada é movido, vira problema."""
+    if qgis_app is None:
+        pytest.skip("QGIS indisponivel neste ambiente")
+
+    layer = QgsVectorLayer("MultiLineString?crs=EPSG:4674", "teste_rede", "memory")
+    layer.dataProvider().addAttributes([QgsField("codigo", qgis_compat.field_type("string"))])
+    layer.updateFields()
+    d5m = 5.0 / 111320.0
+    layer.startEditing()
+    f = QgsFeature(layer.fields())
+    f.setGeometry(QgsGeometry.fromWkt(
+        f"MULTILINESTRING((0.0 0.0, 0.001 0.0), (0.0005 {d5m}, 0.0005 0.001))"))
+    f["codigo"] = "BR-040"
+    layer.addFeature(f)
+    layer.commitChanges()
+
+    for cfg in ({"tipo": "rodoviaria"}, "nao-e-dict", None):
+        res = montar_rede(layer, cfg, None, "dnit_snv_3118601")
+        rel = res["relatorio"]
+        assert rel["juncao_possivel"] == 1
+        assert rel["ponta_conectada"] == 0
+        jp = [p for p in res["problemas"].getFeatures() if p["tipo"] == "juncao_possivel"]
+        assert len(jp) == 1
+        assert jp[0]["severidade"] == "media"
+        assert "m ate fid" in jp[0]["detalhe"]

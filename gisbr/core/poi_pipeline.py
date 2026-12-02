@@ -6,7 +6,7 @@ do osm2gmns (D2). Diferenças de projeto em relação ao pipeline de vias:
 
 - duas camadas com `poi_id` compartilhado (D4): `osm_pois_<code_muni>`
   (Point — a camada canônica, equivalente do poi.csv) e
-  `osm_pois_area_<code_muni>` (Polygon — footprint de way/relation);
+  `osm_pois_area_<code_muni>` (MultiPolygon — footprint de way/relation);
 - área em m² por elipsoide GRS80 (SIRGAS 2000) via QgsDistanceArea (D9);
 - recorte por CENTRÓIDE dentro do município, com geometry engine preparado —
   nunca `native:clip`, que cortaria a footprint e corromperia `area` (D6);
@@ -68,7 +68,7 @@ def _montar_camadas(registros, mun_geom):
     medidor = _medidor_area()
 
     pois_layer = QgsVectorLayer(_uri("Point", "osm_pois"), "osm_pois", "memory")
-    area_layer = QgsVectorLayer(_uri("Polygon", "osm_pois_area"), "osm_pois_area", "memory")
+    area_layer = QgsVectorLayer(_uri("MultiPolygon", "osm_pois_area"), "osm_pois_area", "memory")
     campos = _fields()
     pois_layer.startEditing()
     area_layer.startEditing()
@@ -123,8 +123,10 @@ def _montar_camadas(registros, mun_geom):
         if reg["building"] == "yes":
             building_yes += 1
 
-    pois_layer.commitChanges()
-    area_layer.commitChanges()
+    for camada in (pois_layer, area_layer):
+        if not camada.commitChanges():
+            raise RuntimeError("falha ao gravar a camada '{}': {}".format(
+                camada.name(), "; ".join(camada.commitErrors())))
 
     return pois_layer, area_layer, por_tipo, building_yes
 

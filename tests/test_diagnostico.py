@@ -1434,7 +1434,7 @@ def test_busca_camada_wfs_vigencia_e_bbox(monkeypatch):
     diagnostico._busca_camada(s, "dnit_snv_test", "mg", cql="uf = 'MG'", usa_bbox=True,
                               bbox=bbox, code_muni="3106200", gpkg_path="/tmp/test.gpkg")
     assert captured["bbox"] is None
-    assert captured["cql_filter"].startswith("uf = 'MG' AND dt_ini <=")
+    assert captured["cql_filter"].startswith("(uf = 'MG') AND (dt_ini <=")
 
 
 def test_busca_camada_vigencia_logging(monkeypatch):

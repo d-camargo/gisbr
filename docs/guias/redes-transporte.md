@@ -93,13 +93,29 @@ Multipartes são explodidas em linhas que herdam os atributos.
 | `tipo` | O que fez |
 |---|---|
 | `geometria_degenerada` | parte sem 2 pontos distintos, ou de comprimento zero, foi descartada (vértices repetidos seguidos são limpos sem contar) |
-| `ponta_unificada` | pontas a até 1 m (`TOL_NO_M`) viraram o mesmo nó, quando não eram idênticas |
-| `ponta_conectada` | junção em T: ponta a até 10 m (`TOL_SNAP_M`) do meio de outra linha; a linha alvo é quebrada no pé da perpendicular e a ponta liga ali |
-| `coincidente_colapsado` | arcos com o mesmo par de nós e o mesmo comprimento (tolerância de 1 m ou 1 %) viram um só; os `fid` vão para `coincidentes` |
+| `ponta_unificada` | pontas a até 1 m (`TOL_NO_M`) viraram o mesmo nó, quando não eram idênticas; vale também para ponta a até 1 m de um **vértice interior** de outra linha (a linha alvo é quebrada ali) |
+| `ponta_conectada` | **só com `snap: "corrigir"`** (ver abaixo): junção em T, ponta a até 10 m (`TOL_SNAP_M`) do meio de outra linha; a linha alvo é quebrada no pé da perpendicular e a ponta liga ali |
+| `coincidente_colapsado` | arcos com o mesmo par de nós, o mesmo comprimento (tolerância de 1 m ou 1 %) **e** geometria a até 2 m um do outro (`TOL_COINCIDENTE_M`, distância de Hausdorff) viram um só; os `fid` vão para `coincidentes`. Mesmo par e comprimento com traçados distantes ficam separados |
 
 O `coincidente_colapsado` resolve a duplicidade interna do DNIT: BRs
 coincidentes vêm com a geometria repetida, uma vez por BR. Em Contagem,
 040×135 por 23,5 km, 040×356 por 18,7 km e 262×381 por 13,3 km.
+
+## Junção em T: apontar (padrão) ou corrigir
+
+O ajuste automático da junção em T (ponta a até 10 m do meio de outra linha) é
+**opt-in**. O padrão é **apontar**: nada é movido nem quebrado, e cada caso vira
+um ponto `juncao_possivel` (severidade `media`) na camada de problemas, na
+posição da ponta, com `detalhe` "distancia X.XX m ate fid N" (o `fid` da linha
+alvo). A ponta a até 1 m de um nó ou de um vértice interior de outra linha é
+sempre ligada, em qualquer modo.
+
+Para ligar automaticamente (mover a ponta ao pé da perpendicular e quebrar a
+linha alvo, com a correção `ponta_conectada`), a config `rede` da fonte leva
+`snap: "corrigir"`; sem a chave vale `snap: "apontar"`. Hoje vêm com `"corrigir"`
+por configuração o **DNIT** e os **DERs de MG, PR e SP**
+(`dnit_snv`, `der_mg_rodovias`, `pr_rodovias_der`, `der_sp_rodovias`); as demais
+fontes de rede apontam.
 
 ## O que só é apontado
 
@@ -108,8 +124,9 @@ tipos e regras do [guia do OSM](vias.md#tabela-dos-tipos-de-problema).
 
 | `tipo` | Severidade | O que significa |
 |---|---|---|
+| `juncao_possivel` | média | junção em T no modo `apontar`: ponta a até 10 m do meio de outra linha, não ligada. Com `snap: "corrigir"` ela vira `ponta_conectada` |
 | `cruzamento_sem_no` | média | duas linhas se cruzam em X sem vértice comum. Não é quebrado, porque pode ser viaduto e a base não diz |
-| `ponta_quase_conectada` | alta se ≤ 3 m; média acima | ponta a até 10 m de um arco que não a toca e que a correção em T não ligou |
+| `ponta_quase_conectada` | alta se ≤ 3 m; média acima | ponta a até 10 m de um arco que não a toca e que nenhuma ligação (nem a correção em T) ligou |
 | `ilha` | alta | componente desconectada da maior |
 | `ilha_borda` | baixa | o mesmo, mas a componente toca fora do recorte |
 

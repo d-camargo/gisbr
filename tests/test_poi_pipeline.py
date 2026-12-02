@@ -166,3 +166,21 @@ def test_montar_camadas_sintetico(qgis_app):
         pt = f_poi.geometry().asPoint()
         assert pt.x() == pytest.approx(f_poi["centroid_lon"])
         assert pt.y() == pytest.approx(f_poi["centroid_lat"])
+
+
+def test_camada_de_area_e_multipolygon(qgis_app):
+    """A camada de footprints recebe MultiPolygon (relation) e Polygon: tipo da camada = MultiPolygon."""
+    from qgis.core import QgsWkbTypes
+
+    mun = QgsGeometry.fromPolygonXY([[QgsPointXY(-44, -20), QgsPointXY(-44, -19),
+                                      QgsPointXY(-43, -19), QgsPointXY(-43, -20),
+                                      QgsPointXY(-44, -20)]])
+    anel = [(-43.6, -19.6), (-43.6, -19.4), (-43.4, -19.4), (-43.4, -19.6), (-43.6, -19.6)]
+    buraco = [(-43.55, -19.55), (-43.55, -19.45), (-43.45, -19.45), (-43.45, -19.55),
+              (-43.55, -19.55)]
+    reg = {"poi_id": 1, "osm_type": "relation", "osm_id": 1, "name": "", "building": "yes",
+           "amenity": "", "way": "", "poi_type": "yes", "aneis": [anel, buraco],
+           "lon": None, "lat": None}
+    _pois, area_layer, _t, _b = _montar_camadas([reg], mun)
+    assert QgsWkbTypes.isMultiType(area_layer.wkbType())
+    assert area_layer.featureCount() == 1

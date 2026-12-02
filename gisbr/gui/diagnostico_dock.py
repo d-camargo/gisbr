@@ -749,6 +749,11 @@ class DiagnosticoDock(QgsDockWidget):
         feats = list(layer.getFeatures())
         if not feats:
             raise ValueError(self.tr("Municipality {code} not found in geobr.").format(code=code_muni))
+        if len(feats) > 1:
+            raise ValueError(
+                self.tr("Municipality code {code} did not filter the result ({count} features returned).")
+                .format(code=code_muni, count=len(feats))
+            )
         nome = feats[0]["name_muni"]
         ext = layer.extent()
         return nome, (ext.xMinimum(), ext.yMinimum(), ext.xMaximum(), ext.yMaximum())

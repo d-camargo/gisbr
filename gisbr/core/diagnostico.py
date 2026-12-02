@@ -361,7 +361,7 @@ def _busca_camada(s, layer_name, uf, cql, usa_bbox, bbox, code_muni, gpkg_path,
         cql_final = cql
         bbox_param = bbox if usa_bbox else None
         if cql_vig:
-            cql_final = "{} AND {}".format(cql, cql_vig) if cql else cql_vig
+            cql_final = "({}) AND ({})".format(cql, cql_vig) if cql else cql_vig
             bbox_param = None
         layer = wfs.fetch_layer(s["endpoint"], type_name, layer_name, srs=srs,
                                cql_filter=cql_final, bbox=bbox_param,

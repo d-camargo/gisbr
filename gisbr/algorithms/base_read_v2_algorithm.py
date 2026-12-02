@@ -178,6 +178,14 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
         expr_str = None
         if self.SUPPORTS_CODE and self.CODE_COLUMN:
             expr_str = self._filter_expression(merged.fields(), code)
+            if expr_str is None and code and str(code).strip().lower() != "all":
+                raise QgsProcessingException(
+                    self.tr(
+                        "Code '{code}' not recognized for this geography: it produced no "
+                        "filter (code column: {column}). Use \"all\", a state abbreviation, "
+                        "a state code or a full IBGE code."
+                    ).format(code=code, column=self.CODE_COLUMN)
+                )
         expression = QgsExpression(expr_str) if expr_str else None
         exp_ctx = QgsExpressionContext()
         if expression is not None:

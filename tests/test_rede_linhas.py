@@ -94,7 +94,7 @@ def test_ponta_a_6m_do_meio_quebra_em_3_arcos_e_conecta():
         {"fid": "alvo", "coords": [p0, p1], "attrs": {"via": "Avenida"}},
         {"fid": "incidente", "coords": [p_snap, p_fim], "attrs": {"via": "Travessa"}},
     ]
-    arcos, nos, correcoes, contagens = monta_rede(linhas)
+    arcos, nos, correcoes, contagens = monta_rede(linhas, snap="corrigir")
 
     # Linha alvo quebrada em 2 + incidente em 1 = 3 arcos
     assert len(arcos) == 3
@@ -389,7 +389,7 @@ def test_linha_diagonal_longa_nao_explode_memoria_e_conecta_em_t():
         {"fid": "diagonal", "coords": alvo, "attrs": {"via": "Rodovia"}},
         {"fid": "incidente", "coords": [p_snap, p_fim], "attrs": {"via": "Travessa"}},
     ]
-    arcos, nos, correcoes, contagens = monta_rede(linhas)
+    arcos, nos, correcoes, contagens = monta_rede(linhas, snap="corrigir")
 
     # Diagonal quebrada em 2 + incidente em 1 = 3 arcos; 4 nós (2 pontas + 1 fim + 1 junção)
     assert len(arcos) == 3
@@ -415,7 +415,7 @@ def test_cruzamento_duas_pontas_mesmo_pe_conectam_no_mesmo_no():
         {"fid": "B", "coords": [(0.0005, 0.001), (0.0005, 0.00003)], "attrs": {}},
         {"fid": "C", "coords": [(0.0005, -0.001), (0.0005, -0.00003)], "attrs": {}},
     ]
-    arcos, nos, _correcoes, contagens = monta_rede(linhas)
+    arcos, nos, _correcoes, contagens = monta_rede(linhas, snap="corrigir")
 
     assert len(arcos) == 4
     graus = _graus(arcos)
@@ -438,7 +438,7 @@ def test_no_compartilhado_perto_de_linha_move_todas_as_linhas():
         {"fid": "B", "coords": [(0.0004, 0.001), (0.0005, 0.000045)], "attrs": {}},
         {"fid": "C", "coords": [(0.0006, 0.001), (0.0005, 0.000045)], "attrs": {}},
     ]
-    arcos, _nos, _correcoes, contagens = monta_rede(linhas)
+    arcos, _nos, _correcoes, contagens = monta_rede(linhas, snap="corrigir")
 
     graus = _graus(arcos)
     b = next(a for a in arcos if a["fid"] == "B")
@@ -459,7 +459,7 @@ def test_pontas_em_pes_distintos_criam_nos_distintos():
         {"fid": "B", "coords": [(0.0003, 0.001), (0.0003, 0.00003)], "attrs": {}},
         {"fid": "C", "coords": [(0.0006, 0.001), (0.0006, 0.00003)], "attrs": {}},
     ]
-    arcos, _nos, _correcoes, contagens = monta_rede(linhas)
+    arcos, _nos, _correcoes, contagens = monta_rede(linhas, snap="corrigir")
 
     assert len([a for a in arcos if a["fid"] == "A"]) == 3
     graus = _graus(arcos)
@@ -471,3 +471,158 @@ def test_pontas_em_pes_distintos_criam_nos_distintos():
 def _haversine(p, q):
     from gisbr.core.rede_linhas import _haversine_m
     return _haversine_m(p[0], p[1], q[0], q[1])
+
+
+# ---------------------------------------------------------------------------
+# Item 1: junção em T em vértice interior
+# ---------------------------------------------------------------------------
+
+def _componentes(arcos):
+    """Nº de componentes conexas (união-busca simples sobre from/to_node)."""
+    pai = {}
+
+    def achar(n):
+        while pai.setdefault(n, n) != n:
+            pai[n] = pai[pai[n]]
+            n = pai[n]
+        return n
+
+    for a in arcos:
+        pai[achar(a["from_node"])] = achar(a["to_node"])
+    return len({achar(n) for n in list(pai)})
+
+
+def test_ponta_sobre_vertice_interior_quebra_e_conecta():
+    """Exemplo da issue #2: ponta exatamente sobre vértice interior de outra linha."""
+    linhas = [
+        {"fid": 1, "partes": [[(-52.001, -30.0), (-52.0, -30.0), (-51.999, -30.0)]]},
+        {"fid": 2, "partes": [[(-52.0, -30.001), (-52.0, -30.0)]]},
+    ]
+    arcos, nos, correcoes, contagens = monta_rede(linhas)
+
+    assert len(arcos) == 3
+    assert _componentes(arcos) == 1
+    graus = _graus(arcos)
+    assert sorted(graus.values()) == [1, 1, 1, 3]
+
+
+def test_ponta_a_meio_metro_de_vertice_interior_conecta():
+    """Ponta a ~0,5 m de vértice interior -> mesmo nó, correção ponta_unificada."""
+    vert = (-52.0, -30.0)
+    ponta = (-52.0, -30.0 - 0.5 / 111320.0)
+    linhas = [
+        {"fid": 1, "partes": [[(-52.001, -30.0), vert, (-51.999, -30.0)]]},
+        {"fid": 2, "partes": [[(-52.0, -30.001), ponta]]},
+    ]
+    arcos, nos, correcoes, contagens = monta_rede(linhas)
+
+    assert len(arcos) == 3
+    assert _componentes(arcos) == 1
+    assert contagens["ponta_unificada"] == 1
+    assert contagens["ponta_conectada"] == 0
+    assert any(c["tipo"] == "ponta_unificada" and c["fid"] == 2 for c in correcoes)
+
+
+# ---------------------------------------------------------------------------
+# Item 2: arcos coincidentes exigem proximidade geométrica
+# ---------------------------------------------------------------------------
+
+def test_arcos_mesmo_par_e_comprimento_mas_curvados_para_lados_opostos_nao_colapsam():
+    """Exemplo da issue #2: mesmo par de nós e mesmo comprimento, ~55 m de afastamento."""
+    a = _m(0, 0)
+    b = _m(100, 0)
+    linhas = [
+        {"fid": 1, "coords": [a, _m(50, 55), b]},
+        {"fid": 2, "coords": [a, _m(50, -55), b]},
+    ]
+    arcos, nos, correcoes, contagens = monta_rede(linhas)
+
+    assert len(arcos) == 2
+    assert all(arco["coincidentes"] == "" for arco in arcos)
+    assert contagens["coincidente_colapsado"] == 0
+
+
+def test_arcos_quase_identicos_continuam_colapsando():
+    """Desvio de ~0,5 m (< TOL_COINCIDENTE_M) -> colapsa em 1 arco com coincidentes '1;2'."""
+    a = _m(0, 0)
+    b = _m(100, 0)
+    linhas = [
+        {"fid": 1, "coords": [a, _m(50, 0), b]},
+        {"fid": 2, "coords": [a, _m(50, 0.5), b]},
+    ]
+    arcos, nos, correcoes, contagens = monta_rede(linhas)
+
+    assert len(arcos) == 1
+    assert arcos[0]["coincidentes"] == "1;2"
+    assert contagens["coincidente_colapsado"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Item 9: modo snap "apontar" (padrão) x "corrigir"
+# ---------------------------------------------------------------------------
+
+def _linhas_t_a_6m():
+    return [
+        {"fid": "alvo", "coords": [_m(0, 0), _m(100, 0)], "attrs": {"via": "Avenida"}},
+        {"fid": "incidente", "coords": [_m(50, 6), _m(50, 50)], "attrs": {"via": "Travessa"}},
+    ]
+
+
+def test_snap_apontar_nao_move_nem_quebra_e_registra_juncao_possivel():
+    linhas = _linhas_t_a_6m()
+    arcos, nos, correcoes, contagens = monta_rede(linhas)  # padrão = apontar
+
+    assert len(arcos) == 2
+    por_fid = {a["fid"]: a for a in arcos}
+    assert por_fid["alvo"]["coords"] == [_m(0, 0), _m(100, 0)]
+    assert por_fid["incidente"]["coords"] == [_m(50, 6), _m(50, 50)]
+    assert contagens["ponta_conectada"] == 0
+    assert contagens["juncao_possivel"] == 1
+
+    jp = [c for c in correcoes if c["tipo"] == "juncao_possivel"]
+    assert len(jp) == 1
+    assert jp[0]["fid"] == "incidente"
+    assert jp[0]["detalhe"] == "distancia 6.00 m ate fid alvo"
+    assert (jp[0]["x"], jp[0]["y"]) == pytest.approx(_m(50, 6))
+    assert not any(c["tipo"] == "ponta_conectada" for c in correcoes)
+
+
+def test_snap_apontar_explicito_igual_ao_padrao():
+    a1 = monta_rede(_linhas_t_a_6m())
+    a2 = monta_rede(_linhas_t_a_6m(), snap="apontar")
+    assert a1[3] == a2[3]
+
+
+def test_snap_corrigir_zera_juncao_possivel_e_conecta():
+    arcos, nos, correcoes, contagens = monta_rede(_linhas_t_a_6m(), snap="corrigir")
+    assert len(arcos) == 3
+    assert contagens["ponta_conectada"] == 1
+    assert contagens["juncao_possivel"] == 0
+
+
+def test_snap_invalido_levanta_valueerror():
+    with pytest.raises(ValueError):
+        monta_rede(_linhas_t_a_6m(), snap="talvez")
+
+
+def test_vertice_interior_a_1m_liga_mesmo_em_modo_apontar():
+    """Item 1 vale sempre: o modo apontar não o desliga."""
+    linhas = [
+        {"fid": 1, "partes": [[(-52.001, -30.0), (-52.0, -30.0), (-51.999, -30.0)]]},
+        {"fid": 2, "partes": [[(-52.0, -30.001), (-52.0, -30.0)]]},
+    ]
+    arcos, _n, _c, contagens = monta_rede(linhas, snap="apontar")
+    assert len(arcos) == 3
+    assert contagens["juncao_possivel"] == 0
+
+
+def test_snap_corrigir_so_nas_quatro_fontes_de_rede_oficiais():
+    """Decisão do dono: DNIT e DERs MG/PR/SP mantêm 'corrigir'; as demais apontam."""
+    from gisbr.core.sources import SOURCES
+
+    com_rede = {s["id"]: s["rede"] for s in SOURCES if isinstance(s.get("rede"), dict)}
+    corrigir = {i for i, r in com_rede.items() if r.get("snap") == "corrigir"}
+    assert corrigir == {"dnit_snv", "der_mg_rodovias", "pr_rodovias_der", "der_sp_rodovias"}
+    # nenhuma outra define snap diferente do padrão
+    assert all(r.get("snap", "apontar") in ("apontar", "corrigir") for r in com_rede.values())
+    assert {"minfra_ferrovias", "go_malha_viaria", "ibge_bc250_ferrovias"} <= set(com_rede)

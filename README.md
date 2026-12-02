@@ -69,7 +69,7 @@ The SIGEF certified parcels have no public endpoint: the INCRA export service (`
 
 ## Network robustness
 
-- **Bundled certificates**: the plugin ships the CA trust anchors for the servers it talks to and injects them **additively** on top of the system trust store (it never relaxes certificate verification). This is what fixes the "unable to find issuer certificate" error on a freshly installed Windows/OSGeo4W, where the OpenSSL stack used by QGIS doesn't pull root/intermediate certificates from the Windows certificate store the way a browser does.
+- **Bundled certificates**: the plugin ships the CA trust anchors for the servers it talks to and injects them **additively** on top of the system trust store (it never relaxes certificate verification). The injection goes into the QGIS process-wide default TLS configuration, so it also reaches the XYZ basemap and other plugins; details in [docs/ssl-ipea-windows.md](docs/ssl-ipea-windows.md). This is what fixes the "unable to find issuer certificate" error on a freshly installed Windows/OSGeo4W, where the OpenSSL stack used by QGIS doesn't pull root/intermediate certificates from the Windows certificate store the way a browser does.
 - **Truncation warnings**: when a service cuts off the response short of the full result (WFS `numberMatched`, ArcGIS `maxRecordCount`), the log shows a warning and the resulting layer carries a `truncado` custom property, instead of silently loading a partial dataset.
 - **Errors reported over HTTP 200**: ArcGIS REST and WFS servers can answer `200 OK` with an error body instead of failing at the HTTP level. The connectors inspect that body and surface the server's own code and message, instead of a generic "failed to open the layer".
 
@@ -178,7 +178,7 @@ As parcelas certificadas do SIGEF não têm endpoint público: o serviço de exp
 
 ## Robustez de rede
 
-- **Certificados embarcados**: o plugin traz as âncoras de confiança (CA) dos servidores que usa e as injeta de forma **aditiva**, por cima da loja de confiança do sistema (a verificação de certificado nunca é relaxada). É isso que resolve o erro "unable to find issuer certificate" numa instalação recente do Windows/OSGeo4W, onde a pilha OpenSSL usada pelo QGIS não busca raízes/intermediários na loja de certificados do Windows do jeito que um navegador faz.
+- **Certificados embarcados**: o plugin traz as âncoras de confiança (CA) dos servidores que usa e as injeta de forma **aditiva**, por cima da loja de confiança do sistema (a verificação de certificado nunca é relaxada). A injeção vai para a configuração TLS padrão do processo do QGIS, então alcança também o basemap XYZ e outros complementos; detalhes em [docs/ssl-ipea-windows.md](docs/ssl-ipea-windows.md). É isso que resolve o erro "unable to find issuer certificate" numa instalação recente do Windows/OSGeo4W, onde a pilha OpenSSL usada pelo QGIS não busca raízes/intermediários na loja de certificados do Windows do jeito que um navegador faz.
 - **Avisos de truncamento**: quando um serviço corta a resposta antes do total (WFS `numberMatched`, ArcGIS `maxRecordCount`), o log mostra um aviso e a camada resultante recebe a custom property `truncado`, em vez de carregar um conjunto parcial silenciosamente.
 - **Erros reportados com HTTP 200**: servidores ArcGIS REST e WFS podem responder `200 OK` com um corpo de erro em vez de falhar no nível HTTP. Os conectores inspecionam esse corpo e propagam o código e a mensagem do próprio servidor, em vez de um "falha genérica ao abrir a camada".
 

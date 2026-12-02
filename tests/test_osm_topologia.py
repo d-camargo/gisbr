@@ -361,3 +361,19 @@ def test_constroi_arcos_guarda_maxspeed_cru_no_dict_do_arco():
     ways_sem = [_way(2, [1, 2], {"highway": "residential"})]
     arcos_sem, _, _ = constroi_arcos(ways_sem, nodes_dict)
     assert arcos_sem[0]["maxspeed"] == ""
+
+
+@pytest.mark.parametrize("maxspeed,esperado", [
+    ("60;80", 60.0),
+    ("50 @ (22:00-06:00)", 50.0),
+    ("60", 60.0),
+    ("none", 70.0),      # default de primary
+    ("BR:urban", 70.0),  # sem numero -> default de primary
+    ("22.5", 22.5),
+])
+def test_velocidade_kmh_primeiro_numero(maxspeed, esperado):
+    assert velocidade_kmh({"maxspeed": maxspeed, "highway": "primary"}) == esperado
+
+
+def test_velocidade_kmh_mph_primeiro_numero():
+    assert velocidade_kmh({"maxspeed": "30 mph"}) == pytest.approx(48.28, abs=0.01)

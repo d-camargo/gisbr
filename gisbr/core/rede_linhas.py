@@ -17,6 +17,11 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 # Tolerâncias do D10 em metros
 TOL_NO_M: float = 1.0
 TOL_SNAP_M: float = 10.0
+# Afastamento máximo (distância de Hausdorff discreta, em metros) entre dois arcos
+# de mesmo par de nós e comprimento similar para que sejam tidos por coincidentes
+# (etapa 6). Arcos com o mesmo par e comprimento mas geometria mais distante que
+# isto (ex.: dois desvios curvados para lados opostos) permanecem separados.
+TOL_COINCIDENTE_M: float = 2.0
 
 # Raio médio da Terra em metros (WGS84 / SIRGAS 2000)
 _RAIO_TERRA_M: float = 6371000.0
@@ -58,6 +63,40 @@ def _xy_para_lonlat(x: float, y: float, lon0: float, lat0: float) -> Tuple[float
     lon = lon0 + math.degrees(x / (_RAIO_TERRA_M * cos_phi0))
     lat = lat0 + math.degrees(y / _RAIO_TERRA_M)
     return lon, lat
+
+
+def _dist_ponto_polilinha_xy(px: float, py: float,
+                             pts: Sequence[Tuple[float, float]]) -> float:
+    """Menor distância (m) de (px, py) à polilinha `pts`, tudo em xy métrico."""
+    melhor = float("inf")
+    for i in range(len(pts) - 1):
+        ax, ay = pts[i]
+        bx, by = pts[i + 1]
+        vx, vy = bx - ax, by - ay
+        l2 = vx * vx + vy * vy
+        if l2 < 1e-12:
+            t = 0.0
+        else:
+            t = max(0.0, min(1.0, ((px - ax) * vx + (py - ay) * vy) / l2))
+        d = math.hypot(px - (ax + t * vx), py - (ay + t * vy))
+        if d < melhor:
+            melhor = d
+    return melhor
+
+
+def _hausdorff_discreto_m(c1: Sequence[Tuple[float, float]],
+                          c2: Sequence[Tuple[float, float]]) -> float:
+    """Distância de Hausdorff discreta (m) entre duas polilinhas lon/lat.
+
+    Usa os vértices de ambas e a distância ponto-segmento na projeção
+    equiretangular local (`_lonlat_para_xy`) centrada no primeiro ponto de `c1`.
+    """
+    lon0, lat0 = c1[0]
+    xy1 = [_lonlat_para_xy(p[0], p[1], lon0, lat0) for p in c1]
+    xy2 = [_lonlat_para_xy(p[0], p[1], lon0, lat0) for p in c2]
+    d12 = max(_dist_ponto_polilinha_xy(x, y, xy2) for x, y in xy1)
+    d21 = max(_dist_ponto_polilinha_xy(x, y, xy1) for x, y in xy2)
+    return max(d12, d21)
 
 
 def _quebra_linha_em_snaps(
@@ -136,9 +175,19 @@ def _quebra_linha_em_snaps(
 
 
 def monta_rede(
-    linhas: Sequence[Dict[str, Any]]
+    linhas: Sequence[Dict[str, Any]],
+    snap: str = "apontar",
 ) -> Tuple[List[Dict[str, Any]], Dict[int, Tuple[float, float]], List[Dict[str, Any]], Dict[str, int]]:
     """Reconstrói a topologia de rede linear a partir de geometrias de linhas.
+
+    Parâmetro `snap` (modo da junção em T, etapa 4):
+    - ``"apontar"`` (padrão): NÃO move nem quebra nada; cada ponta a até
+      TOL_SNAP_M do interior de outra linha vira uma correção `juncao_possivel`
+      (x, y da ponta; detalhe "distancia X.XX m ate fid N").
+    - ``"corrigir"``: move a ponta ao pé da perpendicular e quebra a linha alvo
+      (correção `ponta_conectada`).
+    Qualquer outro valor levanta ValueError. As etapas 3 e 3b (coincidência de
+    pontas e de vértice interior, <= TOL_NO_M) valem nos dois modos.
 
     Segue as etapas 1 a 6 do D10:
     1. Geometria inválida/degenerada: descarta partes com < 2 pontos distintos
@@ -147,22 +196,32 @@ def monta_rede(
     2. Explodir multipartes: cada parte vira uma linha que herda os `attrs`.
     3. Nós por coincidência: pontas a até TOL_NO_M (1.0 m) viram o mesmo nó
        (correção `ponta_unificada` quando não idênticas).
+    3b. Ponta a até TOL_NO_M de um vértice INTERIOR de outra linha: o vértice
+       passa a ser o nó e a linha alvo é quebrada ali (`ponta_unificada` se
+       a distância > 1e-9 m).
     4. Junção em T: ponta a até TOL_SNAP_M (10.0 m) do interior de outra linha
-       (e longe de nó existente) quebra a linha alvo no pé da perpendicular
-       (correção `ponta_conectada`).
+       (e longe de nó existente): com `snap="corrigir"` quebra a linha alvo no
+       pé da perpendicular (`ponta_conectada`); com `"apontar"` só registra
+       `juncao_possivel`.
     5. Arcos: cada linha é quebrada nos seus nós no formato do `osm_topologia`.
     6. Coincidentes: arcos com o mesmo par não ordenado de nós e comprimento
-       igual dentro de max(1 m, 1%) colapsam em um só (correção `coincidente_colapsado`).
+       igual dentro de max(1 m, 1%) e a distância de Hausdorff discreta <= TOL_COINCIDENTE_M (2 m)
+       colapsam em um só (correção `coincidente_colapsado`).
 
     Retorna:
         (arcos, nos, correcoes, contagens)
     """
+    if snap not in ("apontar", "corrigir"):
+        raise ValueError(
+            "snap invalido: {!r} (use 'apontar' ou 'corrigir')".format(snap))
+
     correcoes: List[Dict[str, Any]] = []
     contagens: Dict[str, int] = {
         "geometria_degenerada": 0,
         "multipartes_explodidas": 0,
         "ponta_unificada": 0,
         "ponta_conectada": 0,
+        "juncao_possivel": 0,
         "coincidente_colapsado": 0,
         "arcos": 0,
         "nos": 0,
@@ -299,6 +358,68 @@ def monta_rede(
         item["to_node"] = end_node
 
     # -------------------------------------------------------------------------
+    # Etapa 3b: ponta sobre vértice INTERIOR de outra linha (TOL_NO_M = 1.0 m)
+    # Vale em qualquer modo de `snap` (é coincidência de vértice, não ajuste).
+    # O vértice passa a ser o nó; a etapa 5 quebra a linha alvo nele via snap
+    # (seg_idx = v-1, t = 1.0) com `node_id` já definido.
+    # -------------------------------------------------------------------------
+    grade_vert: Dict[Tuple[int, int], List[Tuple[int, int]]] = {}
+    for l_idx, item in enumerate(linhas_explodidas):
+        c = item["coords"]
+        for v_idx in range(1, len(c) - 1):
+            grade_vert.setdefault(_celula_no(c[v_idx][0], c[v_idx][1]), []).append(
+                (l_idx, v_idx))
+
+    nos_ponta: Set[int] = set()
+    # nó -> fid da primeira linha incidente (montado uma vez; from/to_node só
+    # mudam depois, no bloco "corrigir", que não usa este dict)
+    fid_por_no: Dict[int, Any] = {}
+    for item in linhas_explodidas:
+        nos_ponta.add(item["from_node"])
+        nos_ponta.add(item["to_node"])
+        fid_por_no.setdefault(item["from_node"], item["fid"])
+        fid_por_no.setdefault(item["to_node"], item["fid"])
+
+    snaps_vertice_por_linha: Dict[int, List[Dict[str, Any]]] = {}
+    nos_em_vertice: Set[int] = set()
+
+    for p_node in sorted(nos_ponta):
+        px, py = nos[p_node]
+        cx, cy = _celula_no(px, py)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for (l_idx, v_idx) in grade_vert.get((cx + dx, cy + dy), []):
+                    alvo = linhas_explodidas[l_idx]
+                    if p_node in (alvo["from_node"], alvo["to_node"]):
+                        continue
+                    v = alvo["coords"][v_idx]
+                    d = _haversine_m(px, py, v[0], v[1])
+                    if d > TOL_NO_M:
+                        continue
+                    if d > 1e-9:
+                        fid_ponta = fid_por_no.get(p_node)
+                        correcoes.append({
+                            "tipo": "ponta_unificada",
+                            "x": px,
+                            "y": py,
+                            "detalhe": f"distancia {d:.2f} m ate vertice de fid {alvo['fid']}",
+                            "fid": fid_ponta,
+                        })
+                        contagens["ponta_unificada"] += 1
+                    # o vértice passa a ser o nó
+                    alvo["coords"][v_idx] = nos[p_node]
+                    snaps_vertice_por_linha.setdefault(l_idx, []).append({
+                        "alvo_line_idx": l_idx,
+                        "ponta_node": p_node,
+                        "seg_idx": v_idx - 1,
+                        "t": 1.0,
+                        "coords": nos[p_node],
+                        "node_id": p_node,
+                        "distancia_m": d,
+                    })
+                    nos_em_vertice.add(p_node)
+
+    # -------------------------------------------------------------------------
     # Etapa 4: Junção em T (TOL_SNAP_M = 10.0 m)
     # -------------------------------------------------------------------------
     # Indexa segmentos em grade espacial
@@ -336,14 +457,12 @@ def monta_rede(
                 grade_segs.setdefault(cel, []).append((l_idx, s_idx))
 
     # Identifica um snap por NÓ de ponta (menor dist_perp)
-    nos_ponta: Set[int] = set()
-    for item in linhas_explodidas:
-        nos_ponta.add(item["from_node"])
-        nos_ponta.add(item["to_node"])
-
     snap_por_no: Dict[int, Dict[str, Any]] = {}
 
     for p_node in sorted(nos_ponta):
+        if p_node in nos_em_vertice:
+            # Já ligado a um vértice interior (etapa 3b)
+            continue
         p_coord = nos[p_node]
         px, py = p_coord
         cgx, cgy = _celula_seg(px, py)
@@ -427,17 +546,39 @@ def monta_rede(
         if melhor_snap is not None:
             snap_por_no[p_node] = melhor_snap
 
+    if snap == "apontar":
+        # Só aponta: nada é movido nem quebrado
+        for p_node in sorted(snap_por_no):
+            s = snap_por_no[p_node]
+            fid_ponta = fid_por_no.get(p_node)
+            fid_alvo = linhas_explodidas[s["alvo_line_idx"]]["fid"]
+            correcoes.append({
+                "tipo": "juncao_possivel",
+                "x": nos[p_node][0],
+                "y": nos[p_node][1],
+                "detalhe": f"distancia {s['distancia_m']:.2f} m ate fid {fid_alvo}",
+                "fid": fid_ponta,
+            })
+            contagens["juncao_possivel"] += 1
+        snap_por_no = {}
+
     # Agrupa snaps por linha alvo e funde pés a <= TOL_NO_M ANTES de criar nós
     snaps_por_linha: Dict[int, List[Dict[str, Any]]] = {}
     for p_node in sorted(snap_por_no):
         s = snap_por_no[p_node]
         snaps_por_linha.setdefault(s["alvo_line_idx"], []).append(s)
+    for l_idx, lst in snaps_vertice_por_linha.items():
+        snaps_por_linha.setdefault(l_idx, []).extend(lst)
 
     for alvo_idx in sorted(snaps_por_linha):
         snaps = snaps_por_linha[alvo_idx]
         snaps.sort(key=lambda s: (s["seg_idx"], s["t"]))
         rep: Optional[Dict[str, Any]] = None
         for s in snaps:
+            if "node_id" in s:
+                # Vértice interior já é nó (etapa 3b)
+                rep = s
+                continue
             if rep is not None and _haversine_m(
                     s["coords"][0], s["coords"][1],
                     rep["coords"][0], rep["coords"][1]) <= TOL_NO_M:
@@ -551,7 +692,9 @@ def monta_rede(
             for idx_rep, rep in enumerate(representantes):
                 comp_rep = rep["comprimento_m"]
                 tol = max(1.0, 0.01 * max(comp_a, comp_rep))
-                if abs(comp_a - comp_rep) <= tol:
+                if (abs(comp_a - comp_rep) <= tol
+                        and _hausdorff_discreto_m(a["coords"], rep["coords"])
+                        <= TOL_COINCIDENTE_M):
                     fids_colapsados[idx_rep].append(a["fid"])
                     casou = True
                     break
