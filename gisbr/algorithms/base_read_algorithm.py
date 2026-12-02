@@ -9,6 +9,7 @@ from qgis.core import (
     QgsProcessingAlgorithm,
     QgsProcessingException,
     QgsProcessingParameterBoolean,
+    QgsProcessingParameterDefinition,
     QgsProcessingParameterEnum,
     QgsProcessingParameterString,
     QgsProcessingParameterFeatureSink,
@@ -95,6 +96,7 @@ class BaseReadAlgorithm(QgsProcessingAlgorithm):
     YEAR = "YEAR"
     CODE = "CODE"
     SIMPLIFIED = "SIMPLIFIED"
+    FORCE_DOWNLOAD = "FORCE_DOWNLOAD"
     OUTPUT = "OUTPUT"
 
     # --- a ser definido pelas subclasses ---
@@ -150,6 +152,15 @@ class BaseReadAlgorithm(QgsProcessingAlgorithm):
                 defaultValue=True,
             )
         )
+        force_param = QgsProcessingParameterBoolean(
+            self.FORCE_DOWNLOAD,
+            self.tr("Re-download files and catalog (ignore cache)"),
+            defaultValue=False,
+        )
+        force_param.setFlags(
+            force_param.flags() | QgsProcessingParameterDefinition.Flag.FlagAdvanced
+        )
+        self.addParameter(force_param)
         self.addParameter(
             QgsProcessingParameterFeatureSink(self.OUTPUT, self.tr("Output"))
         )
@@ -175,6 +186,15 @@ class BaseReadAlgorithm(QgsProcessingAlgorithm):
         if self.SUPPORTS_CODE:
             code = (self.parameterAsString(parameters, self.CODE, context) or "all").strip()
 
+        force = self.parameterAsBool(parameters, self.FORCE_DOWNLOAD, context)
+        if force:
+            try:
+                catalog.download_metadata(force_refresh=True, feedback=feedback)
+            except Exception as exc:
+                feedback.pushWarning(
+                    self.tr("Could not refresh the catalog: {error}").format(error=exc)
+                )
+
         # 1) selecionar rows do metadado
         try:
             rows = catalog.select(self.GEO, year=year, simplified=simplified, feedback=feedback)
@@ -198,7 +218,9 @@ class BaseReadAlgorithm(QgsProcessingAlgorithm):
             if feedback.isCanceled():
                 break
             try:
-                path = downloader.fetch(row["download_path"], feedback=feedback)
+                path = downloader.fetch(
+                    row["download_path"], feedback=feedback, force=force
+                )
             except Exception as exc:
                 raise QgsProcessingException(
                     self.tr("Download failed for {url}: {error}").format(

@@ -14,6 +14,8 @@ from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsProcessingAlgorithm,
     QgsProcessingException,
+    QgsProcessingParameterBoolean,
+    QgsProcessingParameterDefinition,
     QgsProcessingParameterEnum,
     QgsProcessingParameterField,
     QgsProcessingParameterFeatureSource,
@@ -38,6 +40,7 @@ class JoinCenso(QgsProcessingAlgorithm):
     DATASET = "DATASET"
     JOIN_FIELD = "JOIN_FIELD"
     PREFIX = "PREFIX"
+    FORCE_DOWNLOAD = "FORCE_DOWNLOAD"
     OUTPUT = "OUTPUT"
 
     _years = None
@@ -90,6 +93,15 @@ class JoinCenso(QgsProcessingAlgorithm):
                 optional=True,
             )
         )
+        force_param = QgsProcessingParameterBoolean(
+            self.FORCE_DOWNLOAD,
+            self.tr("Re-download files and catalog (ignore cache)"),
+            defaultValue=False,
+        )
+        force_param.setFlags(
+            force_param.flags() | QgsProcessingParameterDefinition.Flag.FlagAdvanced
+        )
+        self.addParameter(force_param)
         self.addParameter(
             QgsProcessingParameterVectorDestination(self.OUTPUT, self.tr("Tracts + census"))
         )
@@ -106,6 +118,15 @@ class JoinCenso(QgsProcessingAlgorithm):
         dataset = datasets[self.parameterAsEnum(parameters, self.DATASET, context)]
         prefix = self.parameterAsString(parameters, self.PREFIX, context) or "censo_"
 
+        force = self.parameterAsBool(parameters, self.FORCE_DOWNLOAD, context)
+        if force:
+            try:
+                catalog_censo.download_metadata(force_refresh=True)
+            except Exception as exc:
+                feedback.pushWarning(
+                    self.tr("Could not refresh the catalog: {error}").format(error=exc)
+                )
+
         layer = self.parameterAsVectorLayer(parameters, self.INPUT, context)
         if layer is None:
             raise QgsProcessingException(self.tr("Invalid tracts layer."))
@@ -120,6 +141,7 @@ class JoinCenso(QgsProcessingAlgorithm):
                 descartar_join_vazio=False,
                 context=context,
                 feedback=feedback,
+                force=force,
             )
         except CensoJoinError as exc:
             raise QgsProcessingException(str(exc))

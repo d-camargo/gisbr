@@ -20,9 +20,13 @@ from gisbr.core.catalog_censo import (
 @pytest.fixture(autouse=True)
 def clean_catalog_censo_cache(tmp_path, monkeypatch):
     catalog_censo._CACHE = None
+    catalog_censo._ULTIMO_REFRESH = None
+    catalog_censo._FALHA_EM = None
     monkeypatch.setattr(catalog_censo, "cache_dir", lambda: tmp_path)
     yield
     catalog_censo._CACHE = None
+    catalog_censo._ULTIMO_REFRESH = None
+    catalog_censo._FALHA_EM = None
 
 
 FAKE_RELEASES = [
@@ -69,7 +73,7 @@ def test_versao_tupla():
 
 def test_download_metadata_dedup_and_version(monkeypatch):
     fake_bytes = json.dumps(FAKE_RELEASES).encode("utf-8")
-    monkeypatch.setattr(catalog_censo, "fetch_bytes", lambda url: fake_bytes)
+    monkeypatch.setattr(catalog_censo, "fetch_bytes", lambda url, usar_mirrors=True: fake_bytes)
 
     rows = download_metadata()
     # Deduplicacao mantendo a versao mais alta (v0.10.0 > v0.5.0)
@@ -87,7 +91,7 @@ def test_download_metadata_dedup_and_version(monkeypatch):
 
 def test_available_years_and_datasets(monkeypatch):
     fake_bytes = json.dumps(FAKE_RELEASES).encode("utf-8")
-    monkeypatch.setattr(catalog_censo, "fetch_bytes", lambda url: fake_bytes)
+    monkeypatch.setattr(catalog_censo, "fetch_bytes", lambda url, usar_mirrors=True: fake_bytes)
 
     assert available_years() == [2010, 2022]
     assert available_datasets(2010) == ["DomicilioRenda", "PessoaRenda"]

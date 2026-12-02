@@ -53,6 +53,7 @@ def anexar_censo(
     descartar_join_vazio=True,
     context=None,
     feedback=None,
+    force=False,
 ):
     """Anexa dados tabulares do censobr a uma camada de setores censitarios.
 
@@ -118,8 +119,10 @@ def anexar_censo(
 
             # 2. Download
             try:
+                kw_force = {"force": True} if force else {}
                 path = downloader.fetch_asset(
-                    row["file_name"], row["download_url"], feedback=feedback
+                    row["file_name"], row["download_url"], feedback=feedback,
+                    **kw_force
                 )
             except Exception as exc:
                 relatorio["avisos"].append(

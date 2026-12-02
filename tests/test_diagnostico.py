@@ -123,6 +123,7 @@ def test_diagnostico_dock_censo_ui(qgis_app, monkeypatch):
     qs.remove("gisbr/censo_datasets")
 
     dock = DiagnosticoDock(iface=None)
+    dock.visibilityChanged.emit(True)  # catalogo do censo e carregado ao mostrar
     assert hasattr(dock, "grp_censo")
     assert dock.grp_censo.isCheckable()
     assert not dock.grp_censo.isChecked()
@@ -203,6 +204,7 @@ def test_diagnostico_dock_censo_catalog_fallback(qgis_app, monkeypatch):
     monkeypatch.setattr(catalog_censo, "available_years", mock_available_years)
 
     dock = DiagnosticoDock(iface=None)
+    dock.visibilityChanged.emit(True)  # catalogo do censo e carregado ao mostrar
     assert "Failed to load censobr catalog" in dock.txt_log.toPlainText()
     assert dock.cmb_censo_ano.count() == 3
     assert dock.cmb_censo_ano.itemText(0) == "2000"

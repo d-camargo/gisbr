@@ -10,6 +10,7 @@ Mesmo padrao do catalog_v2: API de releases do GitHub + json da stdlib.
 
 import json
 import re
+import time
 
 from .downloader import fetch_bytes, cache_dir
 
@@ -19,6 +20,28 @@ CENSOBR_RELEASES_API = "https://api.github.com/repos/ipea/censobr/releases"
 _TRACT_RE = re.compile(r"^(\d{4})_tracts_(.+?)_(v[\d.]+)\.parquet$")
 
 _CACHE = None
+
+# Janela (s) em que um novo force_refresh e ignorado apos um bem-sucedido, e TTL
+# (s) do cache negativo apos falha de rede.
+_JANELA_REFRESH_S = 600
+_TTL_FALHA_S = 300
+_ULTIMO_REFRESH = None
+_FALHA_EM = None
+_FALHA_CLASSE = None
+
+
+def _erro_falha_recente():
+    """Excecao pronta se houve falha recente (cache negativo); senao None."""
+    if _FALHA_EM is None:
+        return None
+    resta = _TTL_FALHA_S - (time.monotonic() - _FALHA_EM)
+    if resta <= 0:
+        return None
+    msg = "catalogo indisponivel (falha recente; nova tentativa em {}s)".format(int(resta) + 1)
+    try:
+        return _FALHA_CLASSE(msg)
+    except Exception:
+        return RuntimeError(msg)
 
 
 def _versao_tupla(v_str):
@@ -49,7 +72,14 @@ def download_metadata(force_refresh=False):
     Varre todos os releases e, em caso de (ano, dataset) repetido entre versoes,
     mantem a versao mais alta. Cacheia em memoria e em disco.
     """
-    global _CACHE
+    global _CACHE, _ULTIMO_REFRESH, _FALHA_EM, _FALHA_CLASSE
+    if (
+        force_refresh
+        and _CACHE is not None
+        and _ULTIMO_REFRESH is not None
+        and time.monotonic() - _ULTIMO_REFRESH < _JANELA_REFRESH_S
+    ):
+        force_refresh = False
     if _CACHE is not None and not force_refresh:
         return _CACHE
 
@@ -58,7 +88,28 @@ def download_metadata(force_refresh=False):
         _CACHE = json.loads(disk.read_text(encoding="utf-8"))
         return _CACHE
 
-    releases = json.loads(fetch_bytes(CENSOBR_RELEASES_API).decode("utf-8"))
+    negativo = None if force_refresh else _erro_falha_recente()
+    if negativo is not None:
+        raise negativo
+    try:
+        rows = _baixar_rows()
+    except Exception as exc:
+        _FALHA_EM = time.monotonic()
+        _FALHA_CLASSE = type(exc)
+        raise
+
+    disk.write_text(json.dumps(rows), encoding="utf-8")
+    _CACHE = rows
+    _FALHA_EM = None
+    if force_refresh:
+        _ULTIMO_REFRESH = time.monotonic()
+    return rows
+
+
+def _baixar_rows():
+    releases = json.loads(
+        fetch_bytes(CENSOBR_RELEASES_API, usar_mirrors=False).decode("utf-8")
+    )
     best = {}
     for rel in releases:
         for asset in rel.get("assets", []):
@@ -81,9 +132,6 @@ def download_metadata(force_refresh=False):
     rows = list(best.values())
     if not rows:
         raise ValueError("Nenhum dataset de setor (tracts) encontrado no censobr.")
-
-    disk.write_text(json.dumps(rows), encoding="utf-8")
-    _CACHE = rows
     return rows
 
 

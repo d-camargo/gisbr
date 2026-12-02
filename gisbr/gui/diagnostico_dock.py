@@ -113,7 +113,13 @@ class DiagnosticoDock(QgsDockWidget):
         self._osm_code = None
         self._osm_nome = None
         self._osm_gpkg = None
+        # Catalogo do censobr (rede) so e carregado quando o dock aparece pela
+        # primeira vez (ou quando o usuario carrega fontes), nao ao abrir o QGIS.
+        self._censo_ui_pronto = False
+        self._censo_datasets_by_year = {}
+        self._saved_checked_ds = set()
         self._build_ui()
+        self.visibilityChanged.connect(self._on_visibility_changed)
 
     def _build_ui(self):
         central = QWidget()
@@ -135,7 +141,6 @@ class DiagnosticoDock(QgsDockWidget):
         self.btn_carregar.clicked.connect(self._on_carregar)
         layout.addWidget(self.btn_carregar)
 
-        self._init_censo_ui()
         self._init_mapbiomas_ui()
 
         self.tree.itemChanged.connect(self._on_tree_item_changed)
@@ -758,6 +763,17 @@ class DiagnosticoDock(QgsDockWidget):
         ext = layer.extent()
         return nome, (ext.xMinimum(), ext.yMinimum(), ext.xMaximum(), ext.yMaximum())
 
+    def _on_visibility_changed(self, visivel):
+        if visivel:
+            self._garantir_censo_ui()
+
+    def _garantir_censo_ui(self):
+        """Popula a UI do censo (consulta o catalogo) uma unica vez."""
+        if self._censo_ui_pronto:
+            return
+        self._censo_ui_pronto = True
+        self._init_censo_ui()
+
     def _init_censo_ui(self):
         self._censo_datasets_by_year = {}
         years = []
@@ -859,6 +875,7 @@ class DiagnosticoDock(QgsDockWidget):
 
     def _on_carregar(self):
         self.txt_log.clear()
+        self._garantir_censo_ui()
         modo = self.modo_recorte
         gpkg = self.ed_gpkg.text().strip()
         ids = self._selected_source_ids()

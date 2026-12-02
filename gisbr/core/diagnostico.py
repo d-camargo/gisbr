@@ -217,7 +217,7 @@ def _recorta_poligono(layer, poligono, layer_name):
         return _invalida(layer_name, "recorte por poligono: {}".format(exc))
 
 
-def _carrega_geobr(s, code_muni, layer_name, ano=None, feedback=None):
+def _carrega_geobr(s, code_muni, layer_name, ano=None, feedback=None, force=False):
     """recorte 'code' filtra por code_muni; 'bbox' baixa nacional (sera recortado
     pelo poligono no carregar_fontes)."""
     if s.get("requer_parquet"):
@@ -242,6 +242,7 @@ def _carrega_geobr(s, code_muni, layer_name, ano=None, feedback=None):
 
     params = {
         "SIMPLIFIED": True, "OUTPUT": "TEMPORARY_OUTPUT",
+        "FORCE_DOWNLOAD": bool(force),
     }
     ano_invalido_msg = None
     if ano is not None:
@@ -375,7 +376,8 @@ def _busca_camada(s, layer_name, uf, cql, usa_bbox, bbox, code_muni, gpkg_path,
                                        feedback=feedback)
     if proto == "geobr":
         ano = censo_ano if s.get("id") == "geobr_setores" else None
-        return _carrega_geobr(s, recorte or code_muni, layer_name, ano=ano, feedback=feedback)
+        return _carrega_geobr(s, recorte or code_muni, layer_name, ano=ano, feedback=feedback,
+                              force=force)
     if proto == "arquivo":
         return local_file.fetch_layer(caminho_manual, layer_name, srs=srs,
                                       feedback=feedback)
@@ -812,7 +814,8 @@ def carregar_fontes(source_ids, code_muni, nome_muni, bbox, gpkg_path,
                     joined_layer, rel = censo_join.anexar_censo(
                         layer, censo_ano, censo_datasets,
                         code_muni=(None if recorte.e_agregado else recorte.sufixo),
-                        feedback=feedback
+                        feedback=feedback,
+                        force=force,
                     )
                     for _info in rel.get("infos", []):
                         log(_info)

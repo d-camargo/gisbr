@@ -9,6 +9,7 @@ fica no algoritmo.
 
 import json
 import re
+import time
 
 from .constants import (
     GEOBR_DATA_RELEASE,
@@ -19,6 +20,28 @@ from .downloader import fetch_bytes, cache_dir
 
 # Cache de sessao do metadado v2 parseado.
 _METADATA_V2_CACHE = None
+
+# Janela (s) em que um novo force_refresh e ignorado apos um bem-sucedido, e TTL
+# (s) do cache negativo apos falha de rede.
+_JANELA_REFRESH_S = 600
+_TTL_FALHA_S = 300
+_ULTIMO_REFRESH = None
+_FALHA_EM = None
+_FALHA_CLASSE = None
+
+
+def _erro_falha_recente():
+    """Excecao pronta se houve falha recente (cache negativo); senao None."""
+    if _FALHA_EM is None:
+        return None
+    resta = _TTL_FALHA_S - (time.monotonic() - _FALHA_EM)
+    if resta <= 0:
+        return None
+    msg = "catalogo indisponivel (falha recente; nova tentativa em {}s)".format(int(resta) + 1)
+    try:
+        return _FALHA_CLASSE(msg)
+    except Exception:
+        return RuntimeError(msg)
 
 
 def _parse_assets(assets):
@@ -56,7 +79,14 @@ def download_metadata_v2(force_refresh=False):
     Tenta o release 'latest'; se vazio, varre todos os releases e usa a tag
     ``GEOBR_DATA_RELEASE`` (v2.0.0). Cacheia em disco como JSON.
     """
-    global _METADATA_V2_CACHE
+    global _METADATA_V2_CACHE, _ULTIMO_REFRESH, _FALHA_EM, _FALHA_CLASSE
+    if (
+        force_refresh
+        and _METADATA_V2_CACHE is not None
+        and _ULTIMO_REFRESH is not None
+        and time.monotonic() - _ULTIMO_REFRESH < _JANELA_REFRESH_S
+    ):
+        force_refresh = False
     if _METADATA_V2_CACHE is not None and not force_refresh:
         return _METADATA_V2_CACHE
 
@@ -65,13 +95,34 @@ def download_metadata_v2(force_refresh=False):
         _METADATA_V2_CACHE = json.loads(disk.read_text(encoding="utf-8"))
         return _METADATA_V2_CACHE
 
+    negativo = None if force_refresh else _erro_falha_recente()
+    if negativo is not None:
+        raise negativo
+    try:
+        rows = _baixar_rows()
+    except Exception as exc:
+        _FALHA_EM = time.monotonic()
+        _FALHA_CLASSE = type(exc)
+        raise
+
+    disk.write_text(json.dumps(rows), encoding="utf-8")
+    _METADATA_V2_CACHE = rows
+    _FALHA_EM = None
+    if force_refresh:
+        _ULTIMO_REFRESH = time.monotonic()
+    return rows
+
+
+def _baixar_rows():
     # 1) release latest
-    data = json.loads(fetch_bytes(GEOBR_V2_API_LATEST).decode("utf-8"))
+    data = json.loads(fetch_bytes(GEOBR_V2_API_LATEST, usar_mirrors=False).decode("utf-8"))
     rows = _parse_assets(data.get("assets", []))
 
     # 2) fallback: varre releases e acha a tag fixa v2.0.0
     if not rows:
-        releases = json.loads(fetch_bytes(GEOBR_V2_API_RELEASES).decode("utf-8"))
+        releases = json.loads(
+            fetch_bytes(GEOBR_V2_API_RELEASES, usar_mirrors=False).decode("utf-8")
+        )
         for rel in releases:
             if rel.get("tag_name") == GEOBR_DATA_RELEASE:
                 rows = _parse_assets(rel.get("assets", []))
@@ -82,9 +133,6 @@ def download_metadata_v2(force_refresh=False):
             "Nao foi possivel listar os assets .parquet do geobr_prep_data "
             f"({GEOBR_DATA_RELEASE})."
         )
-
-    disk.write_text(json.dumps(rows), encoding="utf-8")
-    _METADATA_V2_CACHE = rows
     return rows
 
 

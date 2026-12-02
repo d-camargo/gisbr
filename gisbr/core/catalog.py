@@ -7,6 +7,7 @@ o modulo ``csv`` da stdlib (sem pandas).
 
 import csv
 import io
+import time
 from pathlib import Path
 
 from .constants import METADATA_URL
@@ -14,6 +15,29 @@ from .downloader import fetch, cache_dir
 
 # Cache em memoria (por sessao) do metadado parseado.
 _METADATA_CACHE = None
+
+# Janela (s) em que um novo force_refresh e ignorado apos um bem-sucedido, e TTL
+# (s) do cache negativo apos falha de rede.
+_JANELA_REFRESH_S = 600
+_TTL_FALHA_S = 300
+_ULTIMO_REFRESH = None
+_FALHA_EM = None
+_FALHA_CLASSE = None
+
+
+def _erro_falha_recente():
+    """Excecao pronta se houve falha recente (cache negativo); senao None."""
+    if _FALHA_EM is None:
+        return None
+    resta = _TTL_FALHA_S - (time.monotonic() - _FALHA_EM)
+    if resta <= 0:
+        return None
+    msg = "catalogo indisponivel (falha recente; nova tentativa em {}s)".format(int(resta) + 1)
+    try:
+        return _FALHA_CLASSE(msg)
+    except Exception:
+        return RuntimeError(msg)
+
 
 # Colunas esperadas no CSV v1.7.0.
 _COLUMNS = ("geo", "year", "code", "download_path", "code_abbrev")
@@ -29,9 +53,17 @@ def download_metadata(force_refresh=False, feedback=None):
     Cacheia em memoria por sessao e em disco. A coluna ``code_abbrev`` aparece
     no header real do CSV; tratamos tambem ``code_abrev`` por seguranca.
     """
-    global _METADATA_CACHE
+    global _METADATA_CACHE, _ULTIMO_REFRESH, _FALHA_EM, _FALHA_CLASSE
+    if (
+        force_refresh
+        and _METADATA_CACHE is not None
+        and _ULTIMO_REFRESH is not None
+        and time.monotonic() - _ULTIMO_REFRESH < _JANELA_REFRESH_S
+    ):
+        force_refresh = False
     if _METADATA_CACHE is not None and not force_refresh:
         return _METADATA_CACHE
+    refresh_feito = False
 
     try:
         disk = _metadata_disk_path()
@@ -54,10 +86,18 @@ def download_metadata(force_refresh=False, feedback=None):
                             "Could not remove the cached metadata file {path}: {error}"
                         ).format(path=disk, error=exc)
                     )
+        negativo = None if force_refresh else _erro_falha_recente()
         try:
-            path = fetch(METADATA_URL, feedback=feedback)
+            if negativo is not None:
+                raise negativo
+            path = fetch(METADATA_URL, feedback=feedback, force=force_refresh)
             text = path.read_text(encoding="utf-8")
+            _FALHA_EM = None
+            refresh_feito = force_refresh
         except Exception as exc:
+            if negativo is None:
+                _FALHA_EM = time.monotonic()
+                _FALHA_CLASSE = type(exc)
             vendor_path = Path(__file__).parent / "data" / "metadata_1.7.0_gpkg.csv"
             if vendor_path.exists():
                 text = vendor_path.read_text(encoding="utf-8")
@@ -87,6 +127,8 @@ def download_metadata(force_refresh=False, feedback=None):
             }
         )
     _METADATA_CACHE = rows
+    if refresh_feito:
+        _ULTIMO_REFRESH = time.monotonic()
     return rows
 
 

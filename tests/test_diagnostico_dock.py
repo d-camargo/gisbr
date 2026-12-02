@@ -959,3 +959,42 @@ def test_modo_brasil_on_carregar_repassa_recorte_pais(dock, monkeypatch):
 
 
 
+
+
+def test_construir_dock_nao_chama_catalog_censo(qgis_app, monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(catalog_censo, "available_years",
+                        lambda: chamadas.append("y") or [2010])
+    monkeypatch.setattr(catalog_censo, "available_datasets_por_ano",
+                        lambda: chamadas.append("d") or {2010: ["Basico"]})
+    monkeypatch.setattr(
+        diagnostico_dock, "QSettings", lambda *args, **kwargs: MemoryQSettings()
+    )
+    d = DiagnosticoDock(iface=None)
+    assert chamadas == []
+    assert d.cmb_censo_ano.count() == 0
+
+    d.visibilityChanged.emit(True)
+    assert chamadas == ["y", "d"]
+    assert d.cmb_censo_ano.count() == 1
+    assert d._get_checked_censo_datasets() == ["Basico"]
+
+    # ocultar e mostrar de novo nao recarrega
+    d.visibilityChanged.emit(False)
+    d.visibilityChanged.emit(True)
+    assert chamadas == ["y", "d"]
+
+
+def test_carregar_garante_censo_carregado(qgis_app, monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(catalog_censo, "available_years",
+                        lambda: chamadas.append("y") or [2010])
+    monkeypatch.setattr(catalog_censo, "available_datasets_por_ano",
+                        lambda: {2010: ["Basico"]})
+    monkeypatch.setattr(
+        diagnostico_dock, "QSettings", lambda *args, **kwargs: MemoryQSettings()
+    )
+    d = DiagnosticoDock(iface=None)
+    d._garantir_censo_ui()
+    d._garantir_censo_ui()
+    assert chamadas == ["y"]

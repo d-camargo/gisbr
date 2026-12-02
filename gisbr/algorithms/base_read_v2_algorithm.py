@@ -19,6 +19,7 @@ from qgis.core import (
     QgsProcessingAlgorithm,
     QgsProcessingException,
     QgsProcessingParameterBoolean,
+    QgsProcessingParameterDefinition,
     QgsProcessingParameterEnum,
     QgsProcessingParameterString,
     QgsProcessingParameterFeatureSink,
@@ -37,6 +38,7 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
     YEAR = "YEAR"
     CODE = "CODE"
     SIMPLIFIED = "SIMPLIFIED"
+    FORCE_DOWNLOAD = "FORCE_DOWNLOAD"
     OUTPUT = "OUTPUT"
 
     # --- definido pelas subclasses ---
@@ -81,6 +83,15 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
                 self.SIMPLIFIED, self.tr("Simplified geometry"), defaultValue=True
             )
         )
+        force_param = QgsProcessingParameterBoolean(
+            self.FORCE_DOWNLOAD,
+            self.tr("Re-download files and catalog (ignore cache)"),
+            defaultValue=False,
+        )
+        force_param.setFlags(
+            force_param.flags() | QgsProcessingParameterDefinition.Flag.FlagAdvanced
+        )
+        self.addParameter(force_param)
         self.addParameter(
             QgsProcessingParameterFeatureSink(self.OUTPUT, self.tr("Output"))
         )
@@ -139,6 +150,15 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
         if self.SUPPORTS_CODE:
             code = (self.parameterAsString(parameters, self.CODE, context) or "all").strip()
 
+        force = self.parameterAsBool(parameters, self.FORCE_DOWNLOAD, context)
+        if force:
+            try:
+                catalog_v2.download_metadata_v2(force_refresh=True)
+            except Exception as exc:
+                feedback.pushWarning(
+                    self.tr("Could not refresh the catalog: {error}").format(error=exc)
+                )
+
         try:
             rows = catalog_v2.select(self.GEO, year=year, simplified=simplified)
         except ValueError as exc:
@@ -156,7 +176,7 @@ class BaseReadV2Algorithm(QgsProcessingAlgorithm):
                 break
             try:
                 path = downloader.fetch_v2(
-                    row["file_name"], row["download_url"], feedback=feedback
+                    row["file_name"], row["download_url"], feedback=feedback, force=force
                 )
             except Exception as exc:
                 raise QgsProcessingException(
