@@ -10,7 +10,7 @@ TARGET = $(QGIS_PLUGINS)/$(PLUGINNAME)
 FLATPAK_TARGET = $(FLATPAK_PLUGINS)/$(PLUGINNAME)
 SRC = $(CURDIR)/$(PLUGINNAME)
 
-.PHONY: deploy deploy-flatpak undeploy undeploy-flatpak clean test docs docs-serve test-docs package help
+.PHONY: deploy deploy-flatpak undeploy undeploy-flatpak clean test docs docs-serve test-docs package help changelog
 
 help:
 	@echo "make deploy          - symlink do plugin no perfil do QGIS do sistema"
@@ -72,6 +72,9 @@ test:
 
 test-docs:
 	@python3 -m pytest tests/test_docs_site.py
+
+changelog:
+	@python3 tools/build_docs_site.py
 
 docs:
 	@python3 tools/build_docs_site.py
