@@ -4,20 +4,36 @@
 
 GISBR brings official Brazilian spatial data **into QGIS**, using **only PyQGIS and the Python stdlib** (with one optional exception for Parquet). It does two things:
 
-1. **Master Plan Diagnostic** — a dock panel that, given a municipality, loads the official layers a city needs to draft or review its *Plano Diretor*, organized in 9 thematic axes.
+1. **Master Plan Diagnostic** — a dock panel that, given a municipality (or a larger extent, up to the whole country), loads the official layers needed to draft or review a *Plano Diretor*: 75 sources in 9 thematic axes.
 2. **geobr / censobr mirror** — "1-line → 1-layer" access to the datasets of the [**geobr**](https://github.com/ipeaGIT/geobr) and [**censobr**](https://github.com/ipeaGIT/censobr) (IPEA) packages, as Processing algorithms.
 
 All data is output in **SIRGAS 2000 / EPSG:4674**.
 
+## Installation
+
+In QGIS, go to **Plugins → Manage and Install Plugins**, search for "GISBR" and install it. QGIS will notify you when a new version is out. See [Requirements](#requirements) for supported versions.
+
 ## Master Plan Diagnostic
 
-Open the **GISBR** panel (toolbar button / *Plugins → GISBR*). Pick a **state → municipality** (or switch the scope to **Metropolitan region** — one of the 84 IBGE-cataloged RMs — **Microregion**, **Mesoregion**, **State** or **Macroregion** (IBGE Grande Região)), choose the sources you want (checkboxes grouped by axis), a destination **GeoPackage**, and click **Load**. GISBR downloads each source **filtered to that municipality or RM**, clips it to the corresponding polygon, saves one layer per source in the GeoPackage, and adds them to the project. In the multi-municipality modes, layers are suffixed `_rm<id>` (e.g. `sicar_imoveis_rm04501`), `_micro<id>`, `_meso<id>`, `_uf<abbr>` or `_macro<id>`, and a boundary layer (`rm_<id>`, `micro_<id>`, …) is saved alongside; heavy sources are disabled at the larger scales, and state-level sources only appear inside their own state; OSM sources (road network and POIs) are municipality-only — load them per city and they coexist in the same GeoPackage.
+Open the **GISBR** panel (toolbar button / *Plugins → GISBR*), choose the extent, tick the sources you want (checkboxes grouped by axis), pick a destination **GeoPackage** and click **Load**. GISBR downloads each source filtered to that extent, clips it to the corresponding polygon, saves one layer per source in the GeoPackage, and adds them to the project.
 
-- **75 sources** across **9 axes**: Transport · Drainage & Sanitation · Demography · Environment · Education · Health · Urban · Administrative · Agriculture & Livestock. Since 0.5.0 the catalog also covers geological risk (SGB/CPRM), mining claims (ANM/SIGMINE), groundwater wells (SIAGAS), IBGE BC250 2025 layers, IBGE urbanised areas (2019), subnormal agglomerations (2010), and the IBGE BDIA physical-environment set (soil, geology, geomorphology, vegetation).
-- **Connectors** (one per protocol): **WFS** (`CQL_FILTER`, GeoJSON via the QGIS network stack + `/vsicurl/` fallback), **ArcGIS REST** (`where=` query), **OSM/Overpass** (municipal road network — links and node topology, same skip-if-exists behavior as the other sources), **geobr** (v1/v2), and an optional **Esri World Imagery** satellite basemap (added at the bottom of the layer tree).
-- **OSM road network engine**: the `osm_vias` source (Transport axis) builds the municipal road network from the real OpenStreetMap topology — ways split into arcs at shared node IDs, vehicle and pedestrian networks kept separate — with a connectivity-check layer (islands, dangling ends, one-way traps, node-less crossings) and the `gisbr:osm_network` Processing algorithm for other plugins to reuse the same network.
-- **OSM Points of Interest engine**: the `osm_pois` source (Urban axis) downloads buildings, amenities and station-like POIs via Overpass for the selected municipality — same POI predicate as osm2gmns — writing `osm_pois_<code>` (points) and `osm_pois_area_<code>` (footprints) layers with areas in m²/ft²; the `gisbr:export_poi_gmns` algorithm exports them as a grid2demand-ready `poi.csv`. See the guide at [gisbr.dcamargo.com.br](https://gisbr.dcamargo.com.br).
-- **Server-side filter** by municipality when the service supports it, plus a **client-side clip to the municipality polygon** (avoids pulling neighbors). Empty layers are skipped; already-downloaded layers are skipped unless you tick *Update*.
+| Extent | What it covers | Layer suffix |
+|---|---|---|
+| **Municipality** | One municipality | `_<code>` |
+| **Microregion** / **Mesoregion** | IBGE regional division | `_micro<id>` / `_meso<id>` |
+| **Metropolitan region** | One of the 84 RMs cataloged by IBGE | `_rm<id>` |
+| **State** | One state | `_uf<abbr>` |
+| **Health macroregion** | One of the 121 macroregions of the Ministry of Health | `_macsaud<id>` |
+| **Brazil** | 23 national sources, country-wide and without clipping | `_paisbr` |
+
+In the multi-municipality extents a boundary layer (`rm_<id>`, `micro_<id>`, …) is saved alongside, except for Brazil. Heavy sources are disabled at the larger scales, and state-level sources only appear inside their own state (MG, GO, DF, RS, PR and SP).
+
+- **75 sources** across **9 axes**: Transport · Drainage & Sanitation · Demography · Environment · Education · Health · Urban · Administrative · Agriculture & Livestock. They come from federal agencies (IBGE, DNIT, ANA, SGB/CPRM, ANM, INCRA and others), from state geoservices, from MapBiomas and from OpenStreetMap. Full list: [data sources](https://gisbr.dcamargo.com.br/en/referencia/fontes/).
+- **Connectors** (one per protocol): **WFS**, **ArcGIS REST**, **OSM/Overpass**, **IBGE Agregados v3** (tabular data), **remote ZIP**, **Cloud Optimized GeoTIFF** (MapBiomas), **local file** (for data behind a gov.br login), **geobr** (v1/v2), and an optional **Esri World Imagery** satellite basemap.
+- **Routable official networks**: DNIT, state highway (MG, PR, GO, SP) and railway layers are built as networks (links, nodes, problems and removed segments), with geometry fixes, planned segments left out and federal highways de-duplicated from the state layers.
+- **OSM road network engine**: the `osm_vias` source (Transport axis) builds the road network from the real OpenStreetMap topology — ways split into arcs at shared node IDs, vehicle and pedestrian networks kept separate — with a connectivity-check layer (islands, dangling ends, one-way traps, node-less crossings) and the `gisbr:osm_network` Processing algorithm for other plugins to reuse the same network. It runs by municipality through Overpass, or by metropolitan region from a pre-built vehicle network ([gisbr_base](https://github.com/d-camargo/gisbr_base)) covering the 84 RMs.
+- **OSM Points of Interest engine**: the `osm_pois` source (Urban axis) downloads buildings, amenities and station-like POIs via Overpass for the selected municipality — same POI predicate as osm2gmns — writing `osm_pois_<code>` (points) and `osm_pois_area_<code>` (footprints) layers with areas in m²/ft²; the `gisbr:export_poi_gmns` algorithm exports them as a grid2demand-ready `poi.csv`. See the guide at [gisbr.dcamargo.com.br](https://gisbr.dcamargo.com.br). POIs are available by municipality only.
+- **Server-side filter** by municipality when the service supports it, plus a **client-side clip to the municipality polygon** (avoids pulling neighbors). Empty layers are skipped; already-downloaded layers are skipped unless you tick *Update already-downloaded layers*.
 
 ## geobr / censobr mirror
 
@@ -99,7 +115,12 @@ processing.run("gisbr:read_municipality",
 
 ## Cache
 
-Downloaded files are stored in `QStandardPaths.CacheLocation` → `.../geobr-qgis/`. Delete the folder to force a re-download.
+Downloaded files are stored in `QStandardPaths.CacheLocation` → `.../geobr-qgis/`. To force a re-download, tick *Update already-downloaded layers* in the panel, use the advanced `FORCE_DOWNLOAD` parameter of the `read_*` algorithms, or delete the folder. The Overpass cache expires after 30 days.
+
+## Related
+
+- [Desire Lines](https://github.com/d-camargo/desire_lines): uses GISBR to download the official highway network and the OpenStreetMap street network for traffic assignment.
+- Changelog: [CHANGELOG.md](CHANGELOG.md) · Issues: [github.com/d-camargo/gisbr/issues](https://github.com/d-camargo/gisbr/issues)
 
 ## License
 
@@ -113,20 +134,36 @@ Downloaded files are stored in `QStandardPaths.CacheLocation` → `.../geobr-qgi
 
 O GISBR traz dados espaciais oficiais do Brasil **para dentro do QGIS**, usando **apenas PyQGIS e a stdlib do Python** (com uma exceção opcional para Parquet). Ele faz duas coisas:
 
-1. **Diagnóstico de Plano Diretor** — um painel (dock) que, dado um município, sobe as camadas oficiais que uma cidade precisa para elaborar ou revisar o *Plano Diretor*, organizadas em 9 eixos temáticos.
+1. **Diagnóstico de Plano Diretor** — um painel (dock) que, dado um município (ou um recorte maior, até o Brasil inteiro), carrega as camadas oficiais necessárias para elaborar ou revisar o *Plano Diretor*: 75 fontes em 9 eixos temáticos.
 2. **Espelho geobr / censobr** — acesso **"1 linha → 1 camada"** aos dados dos pacotes [**geobr**](https://github.com/ipeaGIT/geobr) e [**censobr**](https://github.com/ipeaGIT/censobr) (IPEA), como algoritmos de Processamento.
 
 Todos os dados são entregues em **SIRGAS 2000 / EPSG:4674**.
 
+## Instalação
+
+No QGIS, vá em **Complementos → Gerenciar e Instalar Complementos**, procure por "GISBR" e instale. O QGIS avisa quando sai versão nova. As versões suportadas estão em [Requisitos](#requisitos).
+
 ## Diagnóstico de Plano Diretor
 
-Abra o painel **GISBR** (botão na barra / *Complementos → GISBR*). Escolha **UF → Município** (ou alterne o recorte para **Região metropolitana** — uma das 84 RMs catalogadas pelo IBGE —, **Microrregião**, **Mesorregião**, **Estado** ou **Macrorregião** (Grande Região do IBGE)), marque as fontes desejadas (checkboxes agrupados por eixo), um **GeoPackage** de destino e clique em **Carregar**. O GISBR baixa cada fonte **filtrada pelo município ou RM**, recorta pelo polígono correspondente, grava uma camada por fonte no GeoPackage e adiciona ao projeto. Nos modos com vários municípios, as camadas recebem o sufixo `_rm<id>` (ex.: `sicar_imoveis_rm04501`), `_micro<id>`, `_meso<id>`, `_uf<sigla>` ou `_macro<id>`, e uma camada de limite (`rm_<id>`, `micro_<id>`…) é gravada junto; as fontes pesadas ficam desabilitadas nas escalas maiores e as fontes estaduais só aparecem dentro da UF delas; as fontes OSM (rede viária e POIs) funcionam apenas por município — carregue-as por cidade e elas convivem no mesmo GeoPackage.
+Abra o painel **GISBR** (botão na barra / *Complementos → GISBR*), escolha o recorte, marque as fontes desejadas (checkboxes agrupados por eixo), aponte um **GeoPackage** de destino e clique em **Carregar**. O GISBR baixa cada fonte filtrada pelo recorte, corta pelo polígono correspondente, grava uma camada por fonte no GeoPackage e adiciona ao projeto.
 
-- **75 fontes** em **9 eixos**: Transportes · Drenagem e Saneamento · Demografia · Ambiental · Educação · Saúde · Urbano · Político-administrativo · Agropecuária. Desde a 0.5.0 o catálogo também cobre risco geológico (SGB/CPRM), processos minerários (ANM/SIGMINE), poços (SIAGAS), camadas BC250 2025 do IBGE, áreas urbanizadas (2019) e aglomerados subnormais (2010) do IBGE, e o conjunto de meio físico do BDIA/IBGE (pedologia, geologia, geomorfologia, vegetação).
-- **Conectores** (um por protocolo): **WFS** (`CQL_FILTER`, GeoJSON pela pilha de rede do QGIS + fallback `/vsicurl/`), **ArcGIS REST** (consulta `where=`), **OSM/Overpass** (malha viária municipal — vias e a topologia de nós, com o mesmo skip-if-exists das demais fontes), **geobr** (v1/v2) e um **basemap de satélite** opcional (Esri World Imagery, adicionado ao fundo da árvore de camadas).
-- **Motor de rede viária do OSM**: a fonte `osm_vias` (eixo Transportes) monta a malha viária do município pela topologia real do OpenStreetMap — vias quebradas em arcos por nós compartilhados, redes veicular e a pé separadas — com uma camada de verificação de conectividade (ilhas, pontas soltas, mão única sem saída, cruzamentos sem nó) e o algoritmo de Processamento `gisbr:osm_network` para outros plugins reaproveitarem a mesma rede.
-- **Motor de Pontos de Interesse do OSM**: a fonte `osm_pois` (eixo Urbano) baixa edificações, amenidades e POIs tipo estação via Overpass para o município selecionado — mesmo predicado de POIs do osm2gmns — gravando as camadas `osm_pois_<code>` (pontos) e `osm_pois_area_<code>` (footprints), com áreas em m²/ft²; o algoritmo `gisbr:export_poi_gmns` as exporta como um `poi.csv` pronto para o grid2demand. Veja o guia em [gisbr.dcamargo.com.br](https://gisbr.dcamargo.com.br).
-- **Filtro no servidor** por município quando o serviço permite, mais um **recorte pelo polígono do município** no cliente (evita trazer vizinhos). Camadas vazias são puladas; bases já baixadas são puladas, salvo se marcar *Atualizar*.
+| Recorte | O que cobre | Sufixo das camadas |
+|---|---|---|
+| **Município** | Um município | `_<code>` |
+| **Microrregião** / **Mesorregião** | Divisão regional do IBGE | `_micro<id>` / `_meso<id>` |
+| **Região metropolitana** | Uma das 84 RMs catalogadas pelo IBGE | `_rm<id>` |
+| **Estado** | Uma UF | `_uf<sigla>` |
+| **Macrorregião de saúde** | Uma das 121 macrorregiões do Ministério da Saúde | `_macsaud<id>` |
+| **Brasil** | 23 fontes nacionais, país inteiro e sem recorte | `_paisbr` |
+
+Nos recortes com vários municípios, uma camada de limite (`rm_<id>`, `micro_<id>`…) é gravada junto, exceto no Brasil. As fontes pesadas ficam desabilitadas nas escalas maiores, e as fontes estaduais só aparecem dentro da UF delas (MG, GO, DF, RS, PR e SP).
+
+- **75 fontes** em **9 eixos**: Transportes · Drenagem e Saneamento · Demografia · Ambiental · Educação · Saúde · Urbano · Político-administrativo · Agropecuária. Vêm de órgãos federais (IBGE, DNIT, ANA, SGB/CPRM, ANM, INCRA e outros), de geoserviços estaduais, do MapBiomas e do OpenStreetMap. Lista completa: [fontes de dados](https://gisbr.dcamargo.com.br/referencia/fontes/).
+- **Conectores** (um por protocolo): **WFS**, **ArcGIS REST**, **OSM/Overpass**, **IBGE Agregados v3** (dados tabulares), **ZIP remoto**, **Cloud Optimized GeoTIFF** (MapBiomas), **arquivo local** (para bases atrás de login gov.br), **geobr** (v1/v2) e um **basemap de satélite** opcional (Esri World Imagery).
+- **Redes oficiais roteáveis**: as camadas do DNIT, das rodovias estaduais (MG, PR, GO, SP) e das ferrovias são montadas como rede (links, nós, problemas e trechos removidos), com correções de geometria, sem os trechos planejados e sem repetir nas estaduais as rodovias federais.
+- **Motor de rede viária do OSM**: a fonte `osm_vias` (eixo Transportes) monta a malha viária pela topologia real do OpenStreetMap — vias quebradas em arcos por nós compartilhados, redes veicular e a pé separadas — com uma camada de verificação de conectividade (ilhas, pontas soltas, mão única sem saída, cruzamentos sem nó) e o algoritmo de Processamento `gisbr:osm_network` para outros plugins reaproveitarem a mesma rede. Funciona por município, via Overpass, ou por região metropolitana, a partir de uma rede veicular pré-processada ([gisbr_base](https://github.com/d-camargo/gisbr_base)) que cobre as 84 RMs.
+- **Motor de Pontos de Interesse do OSM**: a fonte `osm_pois` (eixo Urbano) baixa edificações, amenidades e POIs tipo estação via Overpass para o município selecionado — mesmo predicado de POIs do osm2gmns — gravando as camadas `osm_pois_<code>` (pontos) e `osm_pois_area_<code>` (footprints), com áreas em m²/ft²; o algoritmo `gisbr:export_poi_gmns` as exporta como um `poi.csv` pronto para o grid2demand. Veja o guia em [gisbr.dcamargo.com.br](https://gisbr.dcamargo.com.br). Os POIs só estão disponíveis por município.
+- **Filtro no servidor** por município quando o serviço permite, mais um **recorte pelo polígono do município** no cliente (evita trazer vizinhos). Camadas vazias são puladas; bases já baixadas são puladas, salvo se marcar a opção de atualizar as camadas já baixadas.
 
 ## Espelho geobr / censobr
 
@@ -208,7 +245,12 @@ processing.run("gisbr:read_municipality",
 
 ## Cache
 
-Os arquivos baixados ficam em `QStandardPaths.CacheLocation` → `.../geobr-qgis/`. Apague a pasta para forçar um re-download.
+Os arquivos baixados ficam em `QStandardPaths.CacheLocation` → `.../geobr-qgis/`. Para forçar um novo download, marque no painel a opção de atualizar as camadas já baixadas, use o parâmetro avançado `FORCE_DOWNLOAD` dos algoritmos `read_*` ou apague a pasta. O cache do Overpass expira em 30 dias.
+
+## Relacionados
+
+- [Desire Lines](https://github.com/d-camargo/desire_lines): usa o GISBR para baixar a malha rodoviária oficial e a malha viária do OpenStreetMap na alocação de tráfego.
+- Histórico de versões: [CHANGELOG.md](CHANGELOG.md) (em inglês) · Issues: [github.com/d-camargo/gisbr/issues](https://github.com/d-camargo/gisbr/issues)
 
 ## Licença
 

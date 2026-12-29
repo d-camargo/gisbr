@@ -4,20 +4,21 @@ Além do painel de diagnóstico, o GISBR é um **Processing Provider** chamado
 `gisbr`: ele traz para dentro da Caixa de Ferramentas de Processamento os
 mesmos conjuntos de dados que os pacotes **[geobr](https://github.com/ipeaGIT/geobr)**
 e **[censobr](https://github.com/ipeaGIT/censobr)** (IPEA) oferecem em R e
-Python — "uma linha, uma camada". São **55 algoritmos** no total, e como são
+Python — "uma linha, uma camada". São **57 algoritmos** no total, e como são
 algoritmos de Processing, funcionam também em modelos gráficos, em lote e no
 Console Python.
 
 ## Onde eles ficam
 
 Abra *Processar → Caixa de Ferramentas* e procure o provedor **GISBR**. Os
-algoritmos estão em três grupos:
+algoritmos estão em quatro grupos:
 
 | Grupo | O que tem |
 |---|---|
 | **Geografias (GPKG / v1.7.0)** | 26 algoritmos `read_*` — o catálogo legado do IPEA em GeoPackage. É o caminho padrão: lê **nativamente**, sem nada instalado além do QGIS. |
 | **Geografias (Parquet / v2.0.0)** | 28 algoritmos `read_*_v2` — o catálogo novo, em GeoParquet. Precisa do driver GDAL Parquet **ou** do `pyarrow`. |
 | **Censo (censobr)** | `join_censo` — junta as tabelas do censo aos setores censitários. |
+| **Diagnóstico** | `osm_network` (rede viária do OSM) e `export_poi_gmns` (POIs em `poi.csv`). |
 
 A lista completa, algoritmo por algoritmo e com o `id` de cada um, está em
 **[Referência › Algoritmos](../referencia/algoritmos.md)**.
