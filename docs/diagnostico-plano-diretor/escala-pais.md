@@ -52,4 +52,4 @@ Feições contadas com `resultType=hits` (WFS) ou `returnCountOnly` (ArcGIS). Vo
 - **ArcGIS (3):** `ibama_esgoto`, `ibama_agua`, `ibama_aterro`.
 - **Contexto (1):** `basemap_satelite`.
 
-Todas as demais fontes mantêm a `escala_max` anterior (`minfra_ferrovias` e `icmbio_*` permanecem indisponíveis na INDE desmontada e não sobem para `pais`; `geobr_setores`, `geobr_favelas` e `geobr_locais_votacao` seguem em `estado`).
+Todas as demais fontes mantêm a `escala_max` anterior (`minfra_ferrovias` e `icmbio_*` estavam indisponíveis na INDE na data desta medição e não subiram para `pais`; o servidor voltou a responder em 2026-12-29, e a escala nacional delas ainda não foi medida; `geobr_setores`, `geobr_favelas` e `geobr_locais_votacao` seguem em `estado`).

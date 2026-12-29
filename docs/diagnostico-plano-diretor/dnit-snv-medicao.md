@@ -19,6 +19,8 @@ O endpoint histórico utilizado pelo GisBR na INDE (`https://geoservicos.inde.go
 - A inspeção do endpoint administrativo de workspaces (`/geoserver/rest/workspaces.json`) revelou que apenas três workspaces permanecem ativos no servidor: `PEM`, `DHN` e `gn`. O documento `GetCapabilities` na raiz publica exclusivamente a camada `gn:gboundaries`.
 - Outros órgãos federais associados foram afetados simultaneamente: os workspaces `MInfra` e `ICMBio` também retornam 404, afetando as fontes `minfra_ferrovias`, `icmbio_embargos` e `icmbio_uc` (cujo redirecionamento ficou registrado para tratamento em rodadas futuras).
 
+> **Atualização de 2026-12-29:** o GeoServer da INDE voltou a responder, com os workspaces `DNIT`, `MInfra` e `ICMBio`. Com os endereços usados no plugin, `minfra_ferrovias` devolveu 423 trechos em MG (o mesmo total da medição anterior), `icmbio_embargos` devolveu 877 embargos em MG (7 sem geometria) e `icmbio_uc` devolveu 4 UCs num retângulo da região de Belo Horizonte e Serra do Cipó. O workspace `DNIT` traz só o SNV `202507a`, anterior à edição vigente; por isso o `dnit_snv` continua no servidor do próprio DNIT. A queda pode se repetir: as três fontes não têm origem reserva.
+
 ### 1.2. Achado 2 — View Histórica no GeoServer Oficial do DNIT e Sintaxe BBOX+CRS
 O Departamento Nacional de Infraestrutura de Transportes (DNIT) mantém serviço próprio e ativo de catálogo geoespacial:
 - **Endpoint WFS:** `https://servicos.dnit.gov.br/dnitgeo/geoserver/wfs` (GetCapabilities HTTP 200, anunciando suporte a `application/json` e OGC WFS 2.0.0).
